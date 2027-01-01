@@ -1,6 +1,5 @@
 package com.lumenchat.app.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -26,6 +24,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInputScale
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -33,26 +33,18 @@ import dev.chrisbanes.haze.hazeEffect
 
 /**
  * Ambient luminous backdrop behind frosted glass surfaces (iOS-style soft atmospheric mesh).
- * Uses real GPU blur on Android 12+ (API 31+) and smooth radial falloff on API 26-30.
+ * The gradients are already soft, so no extra blur is needed here.
  */
 @Composable
 fun AmbientGlassBackdrop(modifier: Modifier = Modifier) {
     val glass = LocalGlassPalette.current
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(52.dp)
-    } else {
-        Modifier
-    }
-
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(glass.backdropBase)
     ) {
         Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(blurModifier)
+            modifier = Modifier.fillMaxSize()
         ) {
             val w = size.width
             val h = size.height
@@ -97,12 +89,13 @@ fun AmbientGlassBackdrop(modifier: Modifier = Modifier) {
 val LocalGlassBlurSource = compositionLocalOf<HazeState?> { null }
 
 /** Blurs whatever is behind this surface, like frosted glass, then tints it. */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.frostedGlass(
     source: HazeState?,
     shape: Shape,
     fill: Color,
-    blurRadius: Dp = 24.dp
+    blurRadius: Dp = 14.dp
 ): Modifier {
     val glass = LocalGlassPalette.current
     val surface = if (source != null) {
@@ -114,7 +107,10 @@ fun Modifier.frostedGlass(
                 blurRadius = blurRadius,
                 noiseFactor = 0f
             )
-        )
+        ) {
+            // Blur a smaller copy of the background, which is much less work for the phone
+            inputScale = HazeInputScale.Auto
+        }
     } else {
         Modifier.background(fill)
     }

@@ -373,7 +373,7 @@ fun ChatScreen(
                         source = screenBlurSource,
                         shape = drawerShape,
                         fill = glass.drawerFill,
-                        blurRadius = 32.dp
+                        blurRadius = 18.dp
                     )
                     .border(0.8.dp, glass.glassBorderEnd, drawerShape)
             ) {
