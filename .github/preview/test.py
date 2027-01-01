@@ -37,7 +37,9 @@ def req(m,path,body=None,auth=True,q=''):
 def docs(path): return {d['name'].split('/')[-1]:{k:list(v.values())[0] for k,v in d['fields'].items()} for d in req('GET',path,q='?pageSize=300').get('documents',[])}
 def users():
     r=U.Request(ROOT.rsplit('/documents',1)[0]+'/documents:runQuery',data=json.dumps({'structuredQuery':{'from':[{'collectionId':'chats','allDescendants':True}]}}).encode(),headers={'authorization':'Bearer owner'})
-    return {d['document']['name'].split('/users/')[1].split('/')[0] for d in json.loads(U.urlopen(r).read()) if 'document' in d}
+    try: raw=U.urlopen(r).read()
+    except U.HTTPError as e: say('query',e.code,e.read()[:200]); return set()
+    return {d['document']['name'].split('/users/')[1].split('/')[0] for d in json.loads(raw) if 'document' in d}
 def until(f,w=20):
     e=time.time()+w
     while time.time()<e:
