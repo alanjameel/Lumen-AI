@@ -956,7 +956,7 @@ private fun EmptyChatState(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
-            painter = painterResource(R.drawable.doves_logo),
+            painter = painterResource(R.drawable.app_logo),
             contentDescription = "Lumen AI",
             modifier = Modifier.size(68.dp)
         )

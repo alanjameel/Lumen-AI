@@ -24,7 +24,7 @@ export default defineConfig(() => {
           short_name: 'Lumen AI',
           description:
             'Material 3 multimodal AI chat assistant with streaming Gemini responses, camera and photo picker, PDF Q&A, voice input, and text-to-speech.',
-          theme_color: '#D97757',
+          theme_color: '#5B2FE0',
           background_color: '#F6F8F6',
           display: 'standalone',
           orientation: 'portrait-primary',
