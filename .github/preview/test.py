@@ -36,10 +36,8 @@ def req(m,path,body=None,auth=True,q=''):
     except U.HTTPError as e: return {'status':e.code}
 def docs(path): return {d['name'].split('/')[-1]:{k:list(v.values())[0] for k,v in d['fields'].items()} for d in req('GET',path,q='?pageSize=300').get('documents',[])}
 def users():
-    r=U.Request(ROOT.rsplit('/documents',1)[0]+'/documents:runQuery',data=json.dumps({'structuredQuery':{'from':[{'collectionId':'chats','allDescendants':True}]}}).encode(),headers={'authorization':'Bearer owner'})
-    try: raw=U.urlopen(r).read()
-    except U.HTTPError as e: say('query',e.code,e.read()[:200]); return set()
-    return {d['document']['name'].split('/users/')[1].split('/')[0] for d in json.loads(raw) if 'document' in d}
+    r=U.Request(f"http://localhost:9099/identitytoolkit.googleapis.com/v1/projects/{C['projectId']}/accounts:query",data=b'{}',headers={'authorization':'Bearer owner','content-type':'application/json'})
+    return {u['localId'] for u in json.loads(U.urlopen(r).read()).get('userInfo',[])}
 def until(f,w=20):
     e=time.time()+w
     while time.time()<e:
@@ -65,14 +63,14 @@ def webmsg(u,cid,i,t):
     req('PATCH',f'/users/{u}/chats/{cid}/messages/m{i}',{'fields':{'ownerId':{'stringValue':u},'chatId':{'stringValue':cid},'role':{'stringValue':'assistant' if i%2 else 'user'},'content':{'stringValue':t},'attachments':{'arrayValue':{}},'isError':{'booleanValue':False},'createdAt':{'timestampValue':time.strftime(f'%Y-%m-%dT%H:%M:%S.{i:03d}Z',time.gmtime())}}})
 def main():
     ok('rules block strangers',req('PATCH','/users/x/chats/y',{'fields':{}},auth=False).get('status')==403)
-    sh('shell cmd uimode night yes'); sh('shell settings put global lumen_user ali')
+    time.sleep(20); sh('shell settings put global hide_error_dialogs 1'); sh('shell cmd uimode night yes'); sh('shell settings put global lumen_user ali')
     say(sh('install -r old.apk')); start(); ask('say apple'); ask('say banana')
     menu(); ok('old app has chats',see('say apple') and see('say banana'))
     say(sh('install -r new.apk')); start(); menu()
     ok('chats survive the update',see('say apple') and see('say banana')); shot('01-guest-menu')
     tap('say apple'); ok('messages survive the update',see('Read aloud')); shot('02-old-chat'); menu()
     ok('nothing in cloud as guest',not users())
-    tap('Sign in with Google'); ok('signed in name shown',see('Test ali',20)); shot('03-signed-in')
+    tap('Sign in with Google'); shot('03a-message'); ok('message shown',see('Signed in.*')); menu(); ok('signed in name shown',see('Test ali',20)); shot('03-signed-in')
     u=until(users); u=next(iter(u),None); say('uid',bool(u))
     until(lambda: byTitle(u,'say apple') and byTitle(u,'say banana') and len(msgs(u,byTitle(u,'say banana')))>=2)
     a=byTitle(u,'say apple'); m=msgs(u,a); ok('old chats uploaded in order',[x['role'] for x in m]==['user','assistant'] and m[0]['content']=='say apple',str(m)[:600])
@@ -96,11 +94,11 @@ def main():
     # delete on phone
     p=see('say banana'); b=byTitle(u,'say banana'); y=p[1]; d=min((n for n in nodes() if n[0]=='Delete chat'),key=lambda n:abs(n[2]-y)); sh(f'shell input tap {d[1]} {d[2]}'); time.sleep(1.5); shot('06-delete'); tap('Delete'); 
     ok('deleted on phone is gone from cloud',until(lambda: not byTitle(u,'say banana') and not docs(f'/users/{u}/chats/{b}/messages'))); ok('and gone in menu',gone('say banana'))
-    tap('Test ali'); shot('07-account'); tap('Sign out'); ok('signed out',see('Sign in with Google')); ok('chats leave the phone',gone('say cherry')); shot('08-signed-out')
+    tap('Test ali'); shot('07-account'); tap('Sign out'); menu(); ok('signed out',see('Sign in with Google')); ok('chats leave the phone',gone('say cherry')); shot('08-signed-out')
     ok('still in cloud',byTitle(u,'say cherry') and byTitle(u,'say apple'))
-    ask('say fig'); sh('shell settings put global lumen_user sara'); menu(); tap('Sign in with Google'); ok('second person',see('Test sara',20)); ok('sees only own chats',see('say fig') and not see('say cherry',3))
+    ask('say fig') ; sh('shell settings put global lumen_user sara'); menu(); tap('Sign in with Google'); time.sleep(4); menu(); ok('second person',see('Test sara',20)); ok('sees only own chats',see('say fig') and not see('say cherry',3))
     v=until(lambda: next(iter(users()-{u}),None)); ok('guest chat went to second person',v and until(lambda: byTitle(v,'say fig')) and not byTitle(u,'say fig'))
-    tap('Test sara'); tap('Sign out'); see('Sign in with Google'); sh('shell settings put global lumen_user ali'); tap('Sign in with Google'); ok('first person gets chats back',see('say cherry',20) and see('say apple') and not see('say fig',3))
+    tap('Test sara'); tap('Sign out'); menu(); see('Sign in with Google'); sh('shell settings put global lumen_user ali'); tap('Sign in with Google'); time.sleep(4); menu(); ok('first person gets chats back',see('say cherry',20) and see('say apple') and not see('say fig',3))
     tap('say cherry'); ok('messages come back',see('Read aloud',20)); shot('09-back')
     start(); menu(); ok('stays signed in',see('Test ali'))
     close(); menu() if False else None

@@ -483,6 +483,8 @@ fun ChatScreen(
                                 if (uiState.account != null) {
                                     showAccountDialog = true
                                 } else if (activity != null) {
+                                    // The result message shows behind an open menu
+                                    scope.launch { drawerState.close() }
                                     viewModel.signInWithGoogle(activity)
                                 }
                             }
@@ -858,6 +860,7 @@ fun ChatScreen(
             onDismiss = { showAccountDialog = false },
             onSignOut = {
                 showAccountDialog = false
+                scope.launch { drawerState.close() }
                 viewModel.signOut()
             }
         )
