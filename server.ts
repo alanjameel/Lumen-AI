@@ -23,6 +23,9 @@ const LIMIT_PER_MINUTE = envLimit('CHAT_LIMIT_PER_MINUTE', 15); // per visitor (
 const LIMIT_PER_DAY = envLimit('CHAT_LIMIT_PER_DAY', 200); // per visitor (IP)
 const LIMIT_TOTAL_PER_DAY = envLimit('CHAT_LIMIT_TOTAL_PER_DAY', 1000); // everyone together
 
+// Stop waiting when Gemini sends nothing for this long, and show an error instead
+const AI_IDLE_TIMEOUT_MS = envLimit('AI_IDLE_TIMEOUT_MS', 45_000);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 interface VisitorUsage {
@@ -379,9 +382,28 @@ async function startServer() {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
+    const aiRequest = new AbortController();
+    // The library does not always notice an abort, so the wait also ends on its own
+    const aborted = new Promise<never>((_resolve, reject) => {
+      aiRequest.signal.addEventListener('abort', () => reject(new Error('Request aborted.')), {
+        once: true,
+      });
+    });
+    aborted.catch(() => undefined);
+    let timedOut = false;
+    let idleTimer: NodeJS.Timeout | undefined;
+    const restartIdleTimer = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        timedOut = true;
+        aiRequest.abort();
+      }, AI_IDLE_TIMEOUT_MS);
+    };
+
     let clientClosed = false;
     res.on('close', () => {
       clientClosed = true;
+      aiRequest.abort(); // Stop using quota when the user taps Stop or leaves
     });
 
     const writeEvent = (payload: Record<string, unknown>) => {
@@ -392,15 +414,24 @@ async function startServer() {
 
     try {
       const ai = getGeminiClient();
-      const stream = await ai.interactions.create({
-        model: 'gemini-4-hydrogen',
-        input: interactionInput as never,
-        system_instruction: systemInstruction,
-        stream: true,
-        store: false,
-      });
+      restartIdleTimer();
+      const pendingStream = ai.interactions.create(
+        {
+          model: 'gemini-4-hydrogen',
+          input: interactionInput as never,
+          system_instruction: systemInstruction,
+          // The default is "high", which makes even simple replies slow
+          generation_config: { thinking_level: 'low' },
+          stream: true,
+          store: false,
+        },
+        { signal: aiRequest.signal, maxRetries: 2 }
+      );
+      pendingStream.catch(() => undefined);
+      const stream = await Promise.race([pendingStream, aborted]);
 
       for await (const event of stream) {
+        restartIdleTimer();
         if (clientClosed) {
           break;
         }
@@ -419,11 +450,14 @@ async function startServer() {
       }
     } catch (err) {
       if (!clientClosed) {
-        const formatted = formatGeminiError(err);
-        console.error('Gemini streaming error:', err);
+        const formatted = timedOut
+          ? { message: 'The AI took too long to answer. Please tap Retry.' }
+          : formatGeminiError(err);
+        console.error('Gemini streaming error:', timedOut ? 'timed out' : err);
         writeEvent({ type: 'error', message: formatted.message });
       }
     } finally {
+      clearTimeout(idleTimer);
       if (!res.writableEnded) {
         res.end();
       }
