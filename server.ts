@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import express, { type Request, type Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -13,6 +13,59 @@ const PORT = Number(process.env.PORT) || 3000;
 const MAX_PDF_BYTES = 15 * 1024 * 1024; // 15 MB cap before base64 expansion
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB cap after client compression
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
+// Usage limits that protect the Gemini key. Override with environment variables.
+function envLimit(name: string, fallback: number): number {
+  const value = Number(process.env[name]);
+  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+}
+const LIMIT_PER_MINUTE = envLimit('CHAT_LIMIT_PER_MINUTE', 15); // per visitor (IP)
+const LIMIT_PER_DAY = envLimit('CHAT_LIMIT_PER_DAY', 200); // per visitor (IP)
+const LIMIT_TOTAL_PER_DAY = envLimit('CHAT_LIMIT_TOTAL_PER_DAY', 1000); // everyone together
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+interface VisitorUsage {
+  minuteStart: number;
+  minuteCount: number;
+  dayCount: number;
+}
+let usageDay = 0;
+let totalToday = 0;
+const visitorUsage = new Map<string, VisitorUsage>();
+
+/** Counts one chat request. Returns an error message when a limit is reached. */
+function checkChatLimit(ip: string): string | null {
+  const now = Date.now();
+  const day = Math.floor(now / DAY_MS);
+  if (day !== usageDay) {
+    usageDay = day;
+    totalToday = 0;
+    visitorUsage.clear();
+  }
+
+  if (totalToday >= LIMIT_TOTAL_PER_DAY) {
+    return 'Lumen has reached its limit for today. Please try again tomorrow.';
+  }
+
+  const usage = visitorUsage.get(ip) ?? { minuteStart: now, minuteCount: 0, dayCount: 0 };
+  if (now - usage.minuteStart >= MINUTE_MS) {
+    usage.minuteStart = now;
+    usage.minuteCount = 0;
+  }
+  if (usage.dayCount >= LIMIT_PER_DAY) {
+    return 'You have reached your message limit for today. Please try again tomorrow.';
+  }
+  if (usage.minuteCount >= LIMIT_PER_MINUTE) {
+    return 'Too many messages at once. Please wait a minute and retry.';
+  }
+
+  usage.minuteCount += 1;
+  usage.dayCount += 1;
+  totalToday += 1;
+  visitorUsage.set(ip, usage);
+  return null;
+}
 
 interface IncomingAttachment {
   type: 'image' | 'pdf';
@@ -256,6 +309,19 @@ function buildZipFromDir(rootDir: string, zipPrefix: string): Buffer {
 
 async function startServer() {
   const app = express();
+  // Cloud Run adds the real visitor IP as the last X-Forwarded-For entry
+  app.set('trust proxy', 1);
+
+  // Runs before the body is read, so blocked requests stay cheap
+  app.post('/api/chat/stream', (req: Request, res: Response, next: NextFunction) => {
+    const limitMessage = checkChatLimit(req.ip ?? 'unknown');
+    if (limitMessage) {
+      res.status(429).json({ error: limitMessage });
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {

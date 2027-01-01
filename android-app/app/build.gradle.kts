@@ -21,6 +21,14 @@ android {
         versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
         versionName = (project.findProperty("appVersionName") as String?)?.takeIf { it.isNotBlank() } ?: "1.0.0"
 
+        // Published server address, so chat works without typing it in Settings
+        val defaultServerUrl = (project.findProperty("defaultServerUrl") as String?)
+            .orEmpty().trim().trimEnd('/')
+        require(defaultServerUrl.isEmpty() || Regex("https://[A-Za-z0-9.-]+").matches(defaultServerUrl)) {
+            "LUMEN_SERVER_URL must look like https://your-app.run.app"
+        }
+        buildConfigField("String", "DEFAULT_SERVER_URL", "\"$defaultServerUrl\"")
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true

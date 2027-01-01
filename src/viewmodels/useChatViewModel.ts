@@ -202,7 +202,15 @@ export function useChatViewModel() {
     }
 
     if (!uid) {
-      setMessages(loadLocalMessages(activeChatId));
+      const stored = loadLocalMessages(activeChatId);
+      // Keep the reply that is being streamed: it is not in storage yet
+      setMessages((prev) => {
+        const activeStream = prev.find((m) => m.isStreaming && m.chatId === activeChatId);
+        if (!activeStream) return stored;
+        return stored.some((m) => m.id === activeStream.id)
+          ? stored.map((m) => (m.id === activeStream.id ? activeStream : m))
+          : [...stored, activeStream];
+      });
       return;
     }
 
@@ -621,7 +629,9 @@ export function useChatViewModel() {
             : errMessage;
         }
       } finally {
-        abortControllerRef.current = null;
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsStreaming(false);
         setStreamingMessageId(null);
 
@@ -634,9 +644,8 @@ export function useChatViewModel() {
         const finalIsError = hadError || (!wasAborted && accumulated.trim().length === 0);
 
         // Finalize local state
-        let finalizedMessages: ChatMessage[] = [];
-        setMessages((prev) => {
-          finalizedMessages = prev.map((m) =>
+        setMessages((prev) =>
+          prev.map((m) =>
             m.id === assistantMsgId
               ? {
                   ...m,
@@ -645,9 +654,8 @@ export function useChatViewModel() {
                   isStreaming: false,
                 }
               : m
-          );
-          return finalizedMessages;
-        });
+          )
+        );
 
         // Persist finalized assistant message
         if (uid) {
@@ -670,12 +678,28 @@ export function useChatViewModel() {
                 isError: finalIsError,
                 createdAtMs: Date.now(),
               });
-              await touchFirestoreChat(uid, targetChatId, finalizedMessages.length);
+              await touchFirestoreChat(uid, targetChatId, conversationHistory.length + 1);
             }
           } catch (persistErr) {
             console.error('Failed to persist assistant message:', persistErr);
           }
-        } else {
+        } else if (loadLocalThreads().some((t) => t.id === targetChatId)) {
+          // Build from storage, not React state: state updates run later, and the
+          // user may already have another chat open. Skipped if the chat was deleted.
+          const stored = loadLocalMessages(targetChatId);
+          const previous = stored.find((m) => m.id === assistantMsgId);
+          const finalMessage: ChatMessage = {
+            id: assistantMsgId,
+            chatId: targetChatId,
+            role: 'assistant',
+            content: finalContent,
+            attachments: [],
+            isError: finalIsError,
+            createdAtMs: previous?.createdAtMs ?? Date.now(),
+          };
+          const finalizedMessages = previous
+            ? stored.map((m) => (m.id === assistantMsgId ? finalMessage : m))
+            : [...stored, finalMessage];
           saveLocalMessages(targetChatId, finalizedMessages);
           const nextThreads = loadLocalThreads()
             .map((t) =>

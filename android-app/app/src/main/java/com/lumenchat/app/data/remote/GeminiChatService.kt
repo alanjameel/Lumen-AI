@@ -8,6 +8,7 @@ import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.content
+import com.lumenchat.app.BuildConfig
 import com.lumenchat.app.data.model.AttachmentType
 import com.lumenchat.app.data.model.ChatMessage
 import com.lumenchat.app.data.model.MessageRole
@@ -29,7 +30,7 @@ class GeminiChatService {
 
     /**
      * Streams AI responses using:
-     * 1. The user's published Lumen Chat backend Server URL (/api/chat/stream) if configured in Settings, OR
+     * 1. The Server URL from Settings (/api/chat/stream), or the one built into the APK, OR
      * 2. Firebase AI Logic (gemini-2.5-flash) if google-services.json was bundled into the APK.
      */
     fun streamResponse(
@@ -39,7 +40,7 @@ class GeminiChatService {
         systemInstruction: String,
         serverUrl: String = ""
     ): Flow<String> {
-        val cleanedUrl = serverUrl.trim().trimEnd('/')
+        val cleanedUrl = serverUrl.trim().trimEnd('/').ifEmpty { BuildConfig.DEFAULT_SERVER_URL }
         if (cleanedUrl.isNotEmpty()) {
             return streamViaBackendServer(
                 baseUrl = cleanedUrl,
