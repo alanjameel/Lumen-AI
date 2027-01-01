@@ -57,7 +57,7 @@ class GeminiChatService {
         val firebaseReady = runCatching { FirebaseApp.getInstance() }.isSuccess
         if (!firebaseReady) {
             throw IllegalStateException(
-                "AI backend is not connected yet. Open Menu → Settings and paste your published Lumen Chat Server URL, or add GOOGLE_SERVICES_JSON in GitHub Secrets."
+                "AI backend is not connected yet. Open Menu → Settings and paste your published Doves AI server URL, or add GOOGLE_SERVICES_JSON in GitHub Secrets."
             )
         }
 
@@ -302,6 +302,6 @@ class GeminiChatService {
     companion object {
         const val FIREBASE_MODEL_NAME = "gemini-2.5-flash"
         private const val DEFAULT_PROMPT =
-            "You are Lumen, a helpful, concise, and clear AI assistant."
+            "You are Doves AI, a helpful, concise, and clear AI assistant."
     }
 }

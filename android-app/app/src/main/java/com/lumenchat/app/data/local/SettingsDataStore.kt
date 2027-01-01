@@ -29,7 +29,9 @@ class SettingsDataStore(private val context: Context) {
         val rawTheme = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
         val parsedTheme = runCatching { ThemeMode.valueOf(rawTheme) }.getOrDefault(ThemeMode.SYSTEM)
         AppSettings(
+            // People who never edited the old "Lumen" introduction get the new name
             systemInstruction = prefs[Keys.SYSTEM_INSTRUCTION]
+                ?.let { if (it.startsWith("You are Lumen,")) it.replaceFirst("Lumen", "Doves AI") else it }
                 ?: AppSettings.DEFAULT_SYSTEM_INSTRUCTION,
             autoReadResponses = prefs[Keys.AUTO_READ_RESPONSES] ?: false,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.75f, 1.5f),

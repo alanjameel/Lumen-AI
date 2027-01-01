@@ -75,6 +75,6 @@ data class AppSettings(
 ) {
     companion object {
         const val DEFAULT_SYSTEM_INSTRUCTION =
-            "You are Lumen, a helpful, concise, and clear AI assistant. Use clean Markdown formatting when useful, include language tags on code blocks, and answer questions about attached images and PDF documents thoroughly."
+            "You are Doves AI, a helpful, concise, and clear AI assistant. Use clean Markdown formatting when useful, include language tags on code blocks, and answer questions about attached images and PDF documents thoroughly."
     }
 }

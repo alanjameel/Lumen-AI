@@ -1,4 +1,4 @@
-import { Code2, FileText, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Code2, FileText, Image as ImageIcon } from 'lucide-react';
 
 interface StarterPrompt {
   id: string;
@@ -53,9 +53,11 @@ export function EmptyChatState({
     <div className="flex-1 flex flex-col items-center justify-center px-4 py-10">
       <div className="w-full max-w-2xl space-y-8">
         <div className="space-y-3 text-center sm:text-left">
-          <div className="w-14 h-14 rounded-2xl ios-glass-strong flex items-center justify-center mx-auto sm:mx-0">
-            <Sparkles className="w-6 h-6 text-[#007AFF] dark:text-[#4EA8FF]" />
-          </div>
+          <img
+            src="/pwa-192x192.png"
+            alt="Doves AI"
+            className="w-16 h-16 mx-auto sm:mx-0"
+          />
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0E1420] dark:text-[#F2F6FC] text-balance">
             What would you like to explore?
           </h1>

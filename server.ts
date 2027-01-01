@@ -48,7 +48,7 @@ function checkChatLimit(ip: string): string | null {
   }
 
   if (totalToday >= LIMIT_TOTAL_PER_DAY) {
-    return 'Lumen has reached its limit for today. Please try again tomorrow.';
+    return 'Doves AI has reached its limit for today. Please try again tomorrow.';
   }
 
   const usage = visitorUsage.get(ip) ?? { minuteStart: now, minuteCount: 0, dayCount: 0 };
@@ -345,11 +345,11 @@ async function startServer() {
       return;
     }
     try {
-      const zipBuffer = buildZipFromDir(androidDir, 'LumenChat-Android');
+      const zipBuffer = buildZipFromDir(androidDir, 'DovesAI-Android');
       res.setHeader('Content-Type', 'application/zip');
       res.setHeader(
         'Content-Disposition',
-        'attachment; filename="LumenChat-Android-Studio.zip"'
+        'attachment; filename="DovesAI-Android-Studio.zip"'
       );
       res.send(zipBuffer);
     } catch (err) {
@@ -381,7 +381,7 @@ async function startServer() {
     const systemInstruction =
       typeof body.systemInstruction === 'string' && body.systemInstruction.trim().length > 0
         ? body.systemInstruction.trim().slice(0, 4000)
-        : 'You are Lumen, a helpful, concise, and clear AI assistant. Format responses with clean Markdown when useful, use code blocks with language tags for code, and answer questions about attached images and PDF documents thoroughly.';
+        : 'You are Doves AI, a helpful, concise, and clear AI assistant. Format responses with clean Markdown when useful, use code blocks with language tags for code, and answer questions about attached images and PDF documents thoroughly.';
 
     // Older app versions send no mode and keep the smart model
     const replyMode = REPLY_MODES[body.mode === 'fast' ? 'fast' : 'smart'];

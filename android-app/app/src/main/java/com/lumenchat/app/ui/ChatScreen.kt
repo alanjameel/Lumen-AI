@@ -14,6 +14,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -116,6 +118,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
+import com.lumenchat.app.R
 import com.lumenchat.app.data.model.AttachmentMeta
 import com.lumenchat.app.data.model.AttachmentType
 import com.lumenchat.app.data.model.ChatThread
@@ -333,7 +336,7 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Lumen Chat",
+                            text = "Doves AI",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
                         )
                         IconButton(
@@ -520,7 +523,7 @@ fun ChatScreen(
                                 }
 
                                 Text(
-                                    text = uiState.activeThread?.title ?: "Lumen Chat",
+                                    text = uiState.activeThread?.title ?: "Doves AI",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.SemiBold
                                     ),
@@ -952,23 +955,11 @@ private fun EmptyChatState(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        GlassContainer(
-            shape = RoundedCornerShape(22.dp),
-            fillColor = glass.glassFillStrong,
-            modifier = Modifier.size(62.dp)
-        ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp)
-                )
-            }
-        }
+        Image(
+            painter = painterResource(R.drawable.doves_logo),
+            contentDescription = "Doves AI",
+            modifier = Modifier.size(68.dp)
+        )
 
         Spacer(modifier = Modifier.height(18.dp))
 
@@ -1242,7 +1233,7 @@ private fun BottomComposerBar(
                     onValueChange = onDraftChange,
                     placeholder = {
                         Text(
-                            text = "Message Lumen…",
+                            text = "Message Doves AI…",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },

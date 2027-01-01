@@ -13,7 +13,6 @@ export default defineConfig(() => {
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: [
-          'icon.svg',
           'apple-touch-icon.png',
           'pwa-192x192.png',
           'pwa-512x512.png',
@@ -21,11 +20,11 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Lumen Chat',
-          short_name: 'Lumen',
+          name: 'Doves AI',
+          short_name: 'Doves AI',
           description:
             'Material 3 multimodal AI chat assistant with streaming Gemini responses, camera and photo picker, PDF Q&A, voice input, and text-to-speech.',
-          theme_color: '#1B5E4B',
+          theme_color: '#D97757',
           background_color: '#F6F8F6',
           display: 'standalone',
           orientation: 'portrait-primary',

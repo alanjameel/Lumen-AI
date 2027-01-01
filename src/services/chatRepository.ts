@@ -52,8 +52,10 @@ function sanitizeAttachments(attachments: AttachmentMeta[]): AttachmentMeta[] {
 
 function sanitizeSettings(settings: UserSettings): UserSettings {
   const validThemes: ThemeMode[] = ['system', 'light', 'dark'];
+  // People who never edited the old "Lumen" introduction get the new name
+  const instruction = (settings.systemInstruction ?? '').replace(/^You are Lumen,/, 'You are Doves AI,');
   return {
-    systemInstruction: (settings.systemInstruction ?? '').slice(0, 4000),
+    systemInstruction: instruction.slice(0, 4000),
     autoReadResponses: Boolean(settings.autoReadResponses),
     speechRate: Math.min(1.5, Math.max(0.75, Number(settings.speechRate) || 1.0)),
     themeMode: validThemes.includes(settings.themeMode) ? settings.themeMode : 'system',

@@ -74,7 +74,7 @@ export default function App() {
     void vm.updateSettings({ themeMode: vm.isDark ? 'light' : 'dark' });
   };
 
-  const currentTitle = vm.activeThread?.title || 'Lumen Chat';
+  const currentTitle = vm.activeThread?.title || 'Doves AI';
 
   return (
     <div className="h-dvh w-full flex overflow-hidden ios-ambient-bg text-[#0E1420] dark:text-[#F0F4FA] transition-colors duration-300">

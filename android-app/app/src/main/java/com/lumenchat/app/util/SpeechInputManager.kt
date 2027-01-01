@@ -28,7 +28,7 @@ class SpeechInputManager(private val context: Context) {
                 RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
             )
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message to Lumen")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak your message to Doves AI")
         }
     }
 

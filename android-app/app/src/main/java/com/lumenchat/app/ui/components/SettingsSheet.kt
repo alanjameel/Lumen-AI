@@ -160,7 +160,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = glass.glassBorderEnd)
 
-            // AI Server URL (Published Lumen Chat Backend)
+            // AI Server URL (Published Doves AI backend)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -176,7 +176,7 @@ fun SettingsSheet(
                     }
                 }
                 Text(
-                    text = "Paste your published Lumen Chat web link so AI chat works immediately (no Firebase setup needed).",
+                    text = "Paste your published Doves AI web link so AI chat works immediately (no Firebase setup needed).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -186,7 +186,7 @@ fun SettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(18.dp),
-                    placeholder = { Text("https://your-lumen-app.run.app") }
+                    placeholder = { Text("https://your-app.run.app") }
                 )
             }
 
