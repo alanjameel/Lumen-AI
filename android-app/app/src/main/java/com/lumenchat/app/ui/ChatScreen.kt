@@ -11,22 +11,30 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,16 +42,22 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
@@ -58,6 +72,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SystemUpdate
@@ -66,11 +82,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -85,10 +99,9 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,12 +113,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -129,14 +146,19 @@ import com.lumenchat.app.ui.components.SettingsSheet
 import com.lumenchat.app.ui.components.UpdateDialog
 import com.lumenchat.app.ui.theme.AmbientGlassBackdrop
 import com.lumenchat.app.ui.theme.GlassContainer
+import com.lumenchat.app.ui.theme.GlassIconButton
+import com.lumenchat.app.ui.theme.LocalGlassBlurSource
 import com.lumenchat.app.ui.theme.LocalGlassPalette
+import com.lumenchat.app.ui.theme.frostedGlass
 import com.lumenchat.app.util.AppUpdateManager
 import com.lumenchat.app.util.MediaProcessor
 import com.lumenchat.app.util.SpeechInputManager
 import com.lumenchat.app.viewmodel.ChatViewModel
 import com.lumenchat.app.viewmodel.UpdateStatus
-import kotlinx.coroutines.launch
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import java.io.File
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -193,12 +215,35 @@ fun ChatScreen(
         }
     }
 
-    // Smooth auto-scroll as tokens stream in
-    LaunchedEffect(uiState.messages.size, uiState.messages.lastOrNull()?.content?.length) {
-        if (uiState.messages.isNotEmpty()) {
-            listState.animateScrollToItem(uiState.messages.lastIndex)
+    // Follow the newest text while it streams in, unless the person scrolled up to read
+    var followNewest by remember { mutableStateOf(true) }
+    val isDragging by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(isDragging, listState.isScrollInProgress) {
+        if (isDragging) {
+            followNewest = false
+        } else if (!listState.isScrollInProgress && !listState.canScrollForward) {
+            followNewest = true
         }
     }
+    LaunchedEffect(uiState.activeChatId, uiState.messages.size) {
+        followNewest = true
+        if (uiState.messages.isNotEmpty()) listState.scrollToEnd(uiState.messages.lastIndex)
+    }
+    LaunchedEffect(uiState.messages.lastOrNull()?.content?.length) {
+        if (followNewest && uiState.messages.isNotEmpty()) {
+            listState.scrollToEnd(uiState.messages.lastIndex)
+        }
+    }
+
+    // Messages fade out under the status bar and message box; the empty screen needs no fade
+    val fade by animateFloatAsState(
+        targetValue = if (uiState.messages.isEmpty()) 0f else 1f,
+        label = "barFade"
+    )
+
+    // What the glass surfaces blur: the chat for the bars, the whole screen for the drawer
+    val chatBlurSource = rememberHazeState()
+    val screenBlurSource = rememberHazeState()
 
     // Activity Result Launchers (Photo Picker, Camera, PDF OpenDocument, Permissions, Speech Fallback)
     val galleryLauncher = rememberLauncherForActivityResult(
@@ -252,8 +297,8 @@ fun ChatScreen(
                 ?.firstOrNull()
                 .orEmpty()
             if (spoken.isNotBlank()) {
-                val combined = if (uiState.draftText.isBlank()) spoken
-                else "${uiState.draftText.trimEnd()} $spoken"
+                val combined = if (viewModel.draft.isBlank()) spoken
+                else "${viewModel.draft.trimEnd()} $spoken"
                 viewModel.onDraftChanged(combined)
             }
         }
@@ -263,7 +308,7 @@ fun ChatScreen(
         viewModel.stopSpeaking()
         if (speechInputManager.isDirectRecognitionAvailable()) {
             speechInputManager.startListening(
-                existingDraft = uiState.draftText,
+                existingDraft = viewModel.draft,
                 onListeningChanged = { viewModel.onListeningChanged(it) },
                 onTranscriptUpdate = { viewModel.onDraftChanged(it) },
                 onError = { viewModel.emitSnackbar(it) }
@@ -319,9 +364,18 @@ fun ChatScreen(
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
+            val drawerShape = RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)
             ModalDrawerSheet(
-                drawerContainerColor = glass.drawerFill,
-                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+                drawerContainerColor = Color.Transparent,
+                drawerShape = drawerShape,
+                modifier = Modifier
+                    .frostedGlass(
+                        source = screenBlurSource,
+                        shape = drawerShape,
+                        fill = glass.drawerFill,
+                        blurRadius = 32.dp
+                    )
+                    .border(0.8.dp, glass.glassBorderEnd, drawerShape)
             ) {
                 Column(
                     modifier = Modifier
@@ -339,16 +393,6 @@ fun ChatScreen(
                             text = "Lumen AI",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
                         )
-                        IconButton(
-                            onClick = { viewModel.toggleDayNight(glass.isDark) },
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (glass.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                contentDescription = if (glass.isDark) "Switch to Light Mode" else "Switch to Night Mode",
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
                     }
 
                     Button(
@@ -487,180 +531,222 @@ fun ChatScreen(
             }
         }
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AmbientGlassBackdrop()
-
-            Scaffold(
-                containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(snackbarHostState) },
-                topBar = {
-                    Box(
+        Scaffold(
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets(0),
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            modifier = Modifier.hazeSource(screenBlurSource),
+            topBar = {
+                CompositionLocalProvider(LocalGlassBlurSource provides chatBlurSource) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to glass.backdropBase.copy(alpha = 0.97f * fade),
+                                    0.35f to glass.backdropBase.copy(alpha = 0.92f * fade),
+                                    0.65f to glass.backdropBase.copy(alpha = 0.6f * fade),
+                                    1f to Color.Transparent
+                                )
+                            )
                             .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        GlassContainer(
-                            shape = RoundedCornerShape(24.dp),
-                            fillColor = glass.glassFillStrong,
-                            modifier = Modifier.fillMaxWidth()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
+                            GlassIconButton(
+                                icon = Icons.Default.Menu,
+                                contentDescription = "Open chat history",
+                                onClick = { scope.launch { drawerState.open() } }
+                            )
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .weight(1f)
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                IconButton(
-                                    onClick = { scope.launch { drawerState.open() } },
-                                    modifier = Modifier.size(44.dp)
+                                GlassContainer(
+                                    shape = CircleShape,
+                                    fillColor = glass.glassFillStrong,
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.height(48.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Menu,
-                                        contentDescription = "Open chat history",
-                                        tint = MaterialTheme.colorScheme.onSurface
+                                    Text(
+                                        text = uiState.activeThread?.title ?: "Lumen AI",
+                                        style = MaterialTheme.typography.titleMedium.copy(
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = 20.dp)
                                     )
                                 }
+                            }
+                            GlassIconButton(
+                                icon = Icons.Outlined.AddComment,
+                                contentDescription = "New Chat",
+                                onClick = { viewModel.startNewChat() }
+                            )
+                        }
 
-                                Text(
-                                    text = uiState.activeThread?.title ?: "Lumen AI",
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontWeight = FontWeight.SemiBold
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        val showUpdateBanner =
+                            uiState.update.availableRelease != null &&
+                                !uiState.update.bannerDismissed &&
+                                (uiState.update.status == UpdateStatus.AVAILABLE ||
+                                    uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+
+                        AnimatedVisibility(visible = showUpdateBanner) {
+                            GlassContainer(
+                                shape = RoundedCornerShape(22.dp),
+                                fillColor = glass.glassFillStrong,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
                                     modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 6.dp)
-                                )
-
-                                if (uiState.update.availableRelease != null &&
-                                    (uiState.update.status == UpdateStatus.AVAILABLE ||
-                                        uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+                                        .fillMaxWidth()
+                                        .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    IconButton(
+                                    Icon(
+                                        imageVector = Icons.Outlined.SystemUpdate,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) {
+                                            "Update ${uiState.update.availableRelease?.tagName ?: ""} ready"
+                                        } else {
+                                            "Update ${uiState.update.availableRelease?.tagName ?: ""} available"
+                                        },
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Button(
                                         onClick = { viewModel.openUpdateDialog() },
-                                        modifier = Modifier.size(44.dp)
+                                        shape = RoundedCornerShape(14.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.SystemUpdate,
-                                            contentDescription = "Install app update",
-                                            tint = MaterialTheme.colorScheme.primary
+                                        Text(
+                                            if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) "Install"
+                                            else "Update"
                                         )
                                     }
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.toggleDayNight(glass.isDark) },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (glass.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
-                                        contentDescription = if (glass.isDark) "Switch to Light Mode" else "Switch to Night Mode",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = { viewModel.startNewChat() },
-                                    modifier = Modifier.size(44.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.AddComment,
-                                        contentDescription = "New Chat",
-                                        tint = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    IconButton(
+                                        onClick = { viewModel.dismissUpdateBanner() },
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = "Dismiss update banner",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            ) { innerPadding ->
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .imePadding()
-                        .navigationBarsPadding()
-                ) {
-                    val showUpdateBanner =
-                        uiState.update.availableRelease != null &&
-                            !uiState.update.bannerDismissed &&
-                            (uiState.update.status == UpdateStatus.AVAILABLE ||
-                                uiState.update.status == UpdateStatus.READY_TO_INSTALL)
-
-                    AnimatedVisibility(visible = showUpdateBanner) {
-                        GlassContainer(
-                            shape = RoundedCornerShape(20.dp),
-                            fillColor = glass.glassFillStrong,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 4.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SystemUpdate,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
+            },
+            bottomBar = {
+                CompositionLocalProvider(LocalGlassBlurSource provides chatBlurSource) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    0f to Color.Transparent,
+                                    0.45f to glass.backdropBase.copy(alpha = 0.78f * fade),
+                                    1f to glass.backdropBase.copy(alpha = 0.96f * fade)
                                 )
-                                Text(
-                                    text = if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) {
-                                        "Update ${uiState.update.availableRelease?.tagName ?: ""} ready"
-                                    } else {
-                                        "Update ${uiState.update.availableRelease?.tagName ?: ""} available"
-                                    },
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Button(
-                                    onClick = { viewModel.openUpdateDialog() },
-                                    shape = RoundedCornerShape(14.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) "Install"
-                                        else "Update"
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { viewModel.dismissUpdateBanner() },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = "Dismiss update banner",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                            )
+                            .navigationBarsPadding()
+                            .imePadding()
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 6.dp, bottom = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        // Voice Listening Banner
+                        AnimatedVisibility(visible = uiState.isListening) {
+                            ListeningIndicatorBanner(onStop = handleMicToggle)
                         }
-                    }
 
-                    if (uiState.messages.isEmpty()) {
-                        EmptyChatState(
-                            onSelectPrompt = { viewModel.sendMessage(it) },
-                            modifier = Modifier.weight(1f)
+                        // Horizontal Attachment Preview Row
+                        if (uiState.pendingAttachments.isNotEmpty()) {
+                            AttachmentPreviewRow(
+                                attachments = uiState.pendingAttachments,
+                                onRemove = { viewModel.removePendingAttachment(it) }
+                            )
+                        }
+
+                        ReplyModeSwitch(
+                            selected = uiState.settings.replyMode,
+                            onSelect = { viewModel.updateReplyMode(it) }
                         )
-                    } else {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
+
+                        BottomComposerBar(
+                            draft = viewModel.draft,
+                            onDraftChange = { viewModel.onDraftChanged(it) },
+                            isListening = uiState.isListening,
+                            isStreaming = uiState.isStreaming,
+                            canSend = viewModel.draft.isNotBlank() || uiState.pendingAttachments.isNotEmpty(),
+                            onOpenAttachSheet = { showAttachmentSheet = true },
+                            onMicClick = handleMicToggle,
+                            onStopClick = { viewModel.stopGenerating() },
+                            onSendClick = {
+                                if (uiState.isListening) {
+                                    speechInputManager.stopListening()
+                                    viewModel.onListeningChanged(false)
+                                }
+                                viewModel.sendMessage()
+                            }
+                        )
+                    }
+                }
+            }
+        ) { barPadding ->
+            // Fills the whole screen, so the chat scrolls behind the glass bars
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .hazeSource(chatBlurSource)
+            ) {
+                AmbientGlassBackdrop()
+
+                // Keep the newest message visible when the keyboard or an attachment row opens
+                val bottomBarHeight = barPadding.calculateBottomPadding()
+                LaunchedEffect(bottomBarHeight) {
+                    if (followNewest && uiState.messages.isNotEmpty()) {
+                        listState.scrollToEnd(uiState.messages.lastIndex)
+                    }
+                }
+
+                if (uiState.messages.isEmpty()) {
+                    EmptyChatState(
+                        onSelectPrompt = { viewModel.sendMessage(it) },
+                        barPadding = barPadding
+                    )
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = barPadding.calculateTopPadding() + 8.dp,
+                            bottom = bottomBarHeight + 8.dp
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                             items(uiState.messages, key = { it.id }) { message ->
                                 MessageBubble(
                                     message = message,
@@ -673,80 +759,7 @@ fun ChatScreen(
                                     onCopied = { viewModel.emitSnackbar("Copied to clipboard") }
                                 )
                             }
-                        }
                     }
-
-                    // Stop Generating Button
-                    AnimatedVisibility(visible = uiState.isStreaming) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            GlassContainer(
-                                shape = RoundedCornerShape(20.dp),
-                                fillColor = glass.glassFillStrong,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .clickable { viewModel.stopGenerating() }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Stop,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Stop generating",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Voice Listening Banner
-                    AnimatedVisibility(visible = uiState.isListening) {
-                        ListeningIndicatorBanner(onStop = handleMicToggle)
-                    }
-
-                    // Horizontal Attachment Preview Row
-                    if (uiState.pendingAttachments.isNotEmpty()) {
-                        AttachmentPreviewRow(
-                            attachments = uiState.pendingAttachments,
-                            onRemove = { viewModel.removePendingAttachment(it) }
-                        )
-                    }
-
-                    // Fast / Smart reply mode
-                    ReplyModeSwitch(
-                        selected = uiState.settings.replyMode,
-                        onSelect = { viewModel.updateReplyMode(it) }
-                    )
-
-                    // Bottom Frosted Glass Composer Capsule
-                    BottomComposerBar(
-                        draft = uiState.draftText,
-                        onDraftChange = { viewModel.onDraftChanged(it) },
-                        isListening = uiState.isListening,
-                        canSend = uiState.canSend,
-                        onOpenAttachSheet = { showAttachmentSheet = true },
-                        onMicClick = handleMicToggle,
-                        onSendClick = {
-                            if (uiState.isListening) {
-                                speechInputManager.stopListening()
-                                viewModel.onListeningChanged(false)
-                            }
-                            viewModel.sendMessage()
-                        }
-                    )
                 }
             }
         }
@@ -936,65 +949,89 @@ fun ChatScreen(
     }
 }
 
+/** Scrolls to the very end of the last message, even when it is taller than the screen. */
+private suspend fun LazyListState.scrollToEnd(lastIndex: Int) {
+    scrollToItem(lastIndex)
+    scrollBy(100_000f)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyChatState(
     onSelectPrompt: (String) -> Unit,
-    modifier: Modifier = Modifier
+    barPadding: PaddingValues
 ) {
     val glass = LocalGlassPalette.current
     val starterPrompts = listOf(
-        "Explain Kotlin Flow vs StateFlow with a Compose example",
-        "Summarize the key takeaways from a PDF I'm about to attach",
-        "Help me plan a productive 3-day weekend trip"
+        Icons.Outlined.Lightbulb to "Explain how airplanes fly",
+        Icons.Outlined.Edit to "Write a birthday message",
+        Icons.Outlined.Map to "Plan a 3-day weekend trip"
     )
+    val cardShape = RoundedCornerShape(22.dp)
 
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(barPadding)
+            .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Image(
             painter = painterResource(R.drawable.app_logo),
-            contentDescription = "Lumen AI",
-            modifier = Modifier.size(68.dp)
+            contentDescription = null,
+            modifier = Modifier.size(76.dp)
         )
 
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(20.dp))
 
         Text(
-            text = "What would you like to explore?",
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            text = "How can I help you?",
+            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Ask by text or voice, attach photos, or drop in a PDF for Q&A.",
-            style = MaterialTheme.typography.bodyMedium,
+            text = "Type, talk, or add a photo or PDF",
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(24.dp))
+        // No room for suggestions while the keyboard is open
+        if (WindowInsets.isImeVisible) return@Column
+
+        Spacer(modifier = Modifier.height(28.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            starterPrompts.forEach { prompt ->
+            starterPrompts.forEach { (icon, prompt) ->
                 GlassContainer(
-                    shape = RoundedCornerShape(20.dp),
-                    fillColor = glass.glassFill,
+                    shape = cardShape,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(cardShape)
                         .clickable { onSelectPrompt(prompt) }
                 ) {
-                    Text(
-                        text = prompt,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = prompt,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
             }
         }
@@ -1015,10 +1052,8 @@ private fun ListeningIndicatorBanner(onStop: () -> Unit) {
 
     GlassContainer(
         shape = RoundedCornerShape(20.dp),
-        fillColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.88f),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
+        fillColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
@@ -1057,7 +1092,7 @@ private fun AttachmentPreviewRow(
 ) {
     val glass = LocalGlassPalette.current
     LazyRow(
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(attachments, key = { it.id }) { item ->
@@ -1139,42 +1174,40 @@ private fun ReplyModeSwitch(
     )
 
     GlassContainer(
-        shape = RoundedCornerShape(22.dp),
-        fillColor = glass.glassFillStrong,
-        modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+        shape = CircleShape,
+        fillColor = glass.glassFillStrong
     ) {
         Row(
             modifier = Modifier
-                .padding(4.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .padding(3.dp)
+                .selectableGroup()
         ) {
             options.forEach { (mode, label, icon) ->
                 val isSelected = mode == selected
+                val selectedFill = if (glass.isDark) Color.White.copy(alpha = 0.2f) else Color.White
                 val contentColor = if (isSelected) {
-                    MaterialTheme.colorScheme.onPrimary
+                    MaterialTheme.colorScheme.onSurface
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
-                        )
+                        .height(38.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) selectedFill else Color.Transparent)
                         .selectable(
                             selected = isSelected,
                             role = Role.RadioButton,
                             onClick = { onSelect(mode) }
                         )
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                        .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = contentColor,
+                        tint = if (isSelected) MaterialTheme.colorScheme.primary else contentColor,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
@@ -1193,103 +1226,121 @@ private fun BottomComposerBar(
     draft: String,
     onDraftChange: (String) -> Unit,
     isListening: Boolean,
+    isStreaming: Boolean,
     canSend: Boolean,
     onOpenAttachSheet: () -> Unit,
     onMicClick: () -> Unit,
+    onStopClick: () -> Unit,
     onSendClick: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        GlassIconButton(
+            icon = Icons.Default.Add,
+            contentDescription = "Add attachment",
+            onClick = onOpenAttachSheet
+        )
+
         GlassContainer(
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(24.dp),
             fillColor = glass.glassFillStrong,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.weight(1f)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                IconButton(
-                    onClick = onOpenAttachSheet,
-                    modifier = Modifier.size(44.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Add attachment",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                TextField(
+                BasicTextField(
                     value = draft,
                     onValueChange = onDraftChange,
-                    placeholder = {
-                        Text(
-                            text = "Message Lumen AI…",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    maxLines = 4,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        disabledContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        disabledIndicatorColor = Color.Transparent
+                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                        color = MaterialTheme.colorScheme.onSurface
                     ),
-                    modifier = Modifier.weight(1f)
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences
+                    ),
+                    maxLines = 5,
+                    modifier = Modifier
+                        .weight(1f)
+                        .align(Alignment.CenterVertically),
+                    decorationBox = { textField ->
+                        Box(modifier = Modifier.padding(start = 18.dp, top = 12.dp, bottom = 12.dp)) {
+                            if (draft.isEmpty()) {
+                                Text(
+                                    text = "Ask Lumen AI",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            textField()
+                        }
+                    }
                 )
 
-                IconButton(
-                    onClick = onMicClick,
-                    modifier = Modifier.size(44.dp),
-                    colors = if (isListening) {
-                        IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    } else {
-                        IconButtonDefaults.iconButtonColors(
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                // One button in the corner: stop while replying, send when there is text, else voice
+                when {
+                    isStreaming -> ComposerActionButton(
+                        icon = Icons.Default.Stop,
+                        contentDescription = "Stop generating",
+                        onClick = onStopClick
+                    )
+
+                    canSend -> ComposerActionButton(
+                        icon = Icons.Default.ArrowUpward,
+                        contentDescription = "Send message",
+                        onClick = onSendClick
+                    )
+
+                    else -> IconButton(
+                        onClick = onMicClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
+                            contentDescription = if (isListening) "Stop voice input" else "Voice input",
+                            tint = if (isListening) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(22.dp)
                         )
                     }
-                ) {
-                    Icon(
-                        imageVector = if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
-                        contentDescription = if (isListening) "Stop voice input" else "Voice input"
-                    )
-                }
-
-                FilledIconButton(
-                    onClick = onSendClick,
-                    enabled = canSend,
-                    shape = CircleShape,
-                    modifier = Modifier
-                        .padding(end = 2.dp, bottom = 2.dp)
-                        .size(42.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
-                        disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.65f)
-                    )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send message",
-                        modifier = Modifier.size(19.dp)
-                    )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ComposerActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

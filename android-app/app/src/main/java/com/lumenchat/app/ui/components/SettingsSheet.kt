@@ -34,6 +34,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.lumenchat.app.BuildConfig
 import com.lumenchat.app.data.model.AppSettings
 import com.lumenchat.app.data.model.ThemeMode
 import com.lumenchat.app.ui.theme.LocalGlassPalette
@@ -81,6 +83,7 @@ fun SettingsSheet(
             onSaveSystemInstruction(instructionDraft)
             onDismiss()
         },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = glass.sheetFill
     ) {
         Column(
@@ -160,37 +163,40 @@ fun SettingsSheet(
 
             HorizontalDivider(color = glass.glassBorderEnd)
 
-            // AI Server URL (Published Lumen AI backend)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "AI Server URL",
-                        style = MaterialTheme.typography.titleSmall
-                    )
-                    TextButton(onClick = { onSaveServerUrl(serverUrlDraft) }) {
-                        Text("Save")
+            // Only needed when the app has no server address built in
+            if (BuildConfig.DEFAULT_SERVER_URL.isBlank() || settings.serverUrl.isNotBlank()) {
+                // AI Server URL (Published Lumen AI backend)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "AI Server URL",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        TextButton(onClick = { onSaveServerUrl(serverUrlDraft) }) {
+                            Text("Save")
+                        }
                     }
+                    Text(
+                        text = "Paste your published Lumen AI web link so AI chat works immediately (no Firebase setup needed).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = serverUrlDraft,
+                        onValueChange = { serverUrlDraft = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        placeholder = { Text("https://your-app.run.app") }
+                    )
                 }
-                Text(
-                    text = "Paste your published Lumen AI web link so AI chat works immediately (no Firebase setup needed).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                OutlinedTextField(
-                    value = serverUrlDraft,
-                    onValueChange = { serverUrlDraft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(18.dp),
-                    placeholder = { Text("https://your-app.run.app") }
-                )
-            }
 
-            HorizontalDivider(color = glass.glassBorderEnd)
+                HorizontalDivider(color = glass.glassBorderEnd)
+            }
 
             // Custom AI System Instructions
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -200,7 +206,7 @@ fun SettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "System instructions",
+                        text = "How Lumen AI should behave",
                         style = MaterialTheme.typography.titleSmall
                     )
                     TextButton(
@@ -219,7 +225,7 @@ fun SettingsSheet(
                     minLines = 3,
                     maxLines = 5,
                     shape = RoundedCornerShape(18.dp),
-                    placeholder = { Text("Customize the AI persona and tone...") }
+                    placeholder = { Text("For example: answer in simple words") }
                 )
             }
 

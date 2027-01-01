@@ -86,7 +86,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
 
     // Jetpack Compose + Material 3
-    val composeBom = platform("androidx.compose:compose-bom:2025.03.01")
+    val composeBom = platform("androidx.compose:compose-bom:2025.06.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -113,6 +113,9 @@ dependencies {
 
     // DataStore Preferences (Settings)
     implementation("androidx.datastore:datastore-preferences:1.1.4")
+
+    // Real background blur for the glass surfaces
+    implementation("dev.chrisbanes.haze:haze:1.6.5")
 
     // Coil Image Loading
     implementation("io.coil-kt.coil3:coil-compose:3.1.0")

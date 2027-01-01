@@ -1,5 +1,6 @@
 package com.lumenchat.app.data.repository
 
+import android.database.sqlite.SQLiteConstraintException
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
@@ -102,17 +103,22 @@ class ChatRepository(
     }
 
     suspend fun saveMessage(message: ChatMessage) {
-        chatDao.upsertMessage(
-            MessageEntity(
-                id = message.id,
-                chatId = message.chatId,
-                role = message.role.name,
-                content = message.content,
-                attachments = message.attachments,
-                isError = message.isError,
-                createdAt = message.createdAt
+        try {
+            chatDao.upsertMessage(
+                MessageEntity(
+                    id = message.id,
+                    chatId = message.chatId,
+                    role = message.role.name,
+                    content = message.content,
+                    attachments = message.attachments,
+                    isError = message.isError,
+                    createdAt = message.createdAt
+                )
             )
-        )
+        } catch (e: SQLiteConstraintException) {
+            // The chat was deleted while its reply was still arriving
+            return
+        }
         chatDao.touchChat(message.chatId, message.createdAt)
         syncMessageToFirestore(message)
     }

@@ -1,5 +1,11 @@
 package com.lumenchat.app.data.remote
 
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.CoroutineStart
+import java.io.IOException
 import android.graphics.Bitmap
 import android.util.Base64
 import com.google.firebase.Firebase
@@ -76,7 +82,7 @@ class GeminiChatService {
         currentAttachments: List<PendingAttachment>,
         systemInstruction: String,
         replyMode: ReplyMode
-    ): Flow<String> = flow {
+    ): Flow<String> = channelFlow {
         val normalizedBase = if (baseUrl.startsWith("https://", ignoreCase = true)) {
             baseUrl
         } else {
@@ -101,6 +107,15 @@ class GeminiChatService {
             readTimeout = 90_000
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty("Accept", "text/event-stream")
+        }
+
+        // Reading blocks until the server sends something, so Stop closes the connection itself
+        val closeOnStop = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                conn.disconnect()
+            }
         }
 
         try {
@@ -140,7 +155,7 @@ class GeminiChatService {
                         "delta" -> {
                             val deltaText = event.optString("text")
                             if (deltaText.isNotEmpty()) {
-                                emit(deltaText)
+                                send(deltaText)
                             }
                         }
                         "error" -> {
@@ -152,7 +167,11 @@ class GeminiChatService {
                     }
                 }
             }
+        } catch (e: IOException) {
+            ensureActive() // Closed by Stop: report a cancellation, not a network error
+            throw e
         } finally {
+            closeOnStop.cancel()
             conn.disconnect()
         }
     }.flowOn(Dispatchers.IO)

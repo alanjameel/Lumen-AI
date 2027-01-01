@@ -2,7 +2,9 @@ package com.lumenchat.app.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -11,6 +13,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.lumenchat.app.data.model.ThemeMode
 
@@ -38,46 +43,46 @@ data class GlassPalette(
 
 private val LightGlassPalette = GlassPalette(
     isDark = false,
-    backdropBase = Color(0xFFEEF3FA),
-    orbPrimary = Color(0xFFC5DEFF),
-    orbSecondary = Color(0xFFD5F0EC),
-    orbTertiary = Color(0xFFE5DBFA),
-    glassFill = Color(0xB8FFFFFF),
-    glassFillStrong = Color(0xD9FFFFFF),
-    glassFillSubtle = Color(0x88FFFFFF),
-    glassHighlightTop = Color(0x99FFFFFF),
-    glassBorderStart = Color(0xE6FFFFFF),
-    glassBorderEnd = Color(0x55B8C8DF),
+    backdropBase = Color(0xFFF1F4FB),
+    orbPrimary = Color(0xFFA9CCFF),
+    orbSecondary = Color(0xFFB5ECE2),
+    orbTertiary = Color(0xFFD9C4FF),
+    glassFill = Color(0x8CFFFFFF),
+    glassFillStrong = Color(0xA6FFFFFF),
+    glassFillSubtle = Color(0x66FFFFFF),
+    glassHighlightTop = Color(0x59FFFFFF),
+    glassBorderStart = Color(0xF2FFFFFF),
+    glassBorderEnd = Color(0x59FFFFFF),
     userBubbleTop = Color(0xEB0A84FF),
     userBubbleBottom = Color(0xEB0066E5),
     userBubbleBorder = Color(0x70FFFFFF),
     userBubbleText = Color(0xFFFFFFFF),
-    assistantBubbleFill = Color(0xC2FFFFFF),
+    assistantBubbleFill = Color(0xB3FFFFFF),
     assistantBubbleBorder = Color(0xCCFFFFFF),
-    drawerFill = Color(0xE0F4F7FC),
-    sheetFill = Color(0xEDF5F8FD)
+    drawerFill = Color(0xB8F4F7FC),
+    sheetFill = Color(0xFFF3F6FC)
 )
 
 private val DarkGlassPalette = GlassPalette(
     isDark = true,
-    backdropBase = Color(0xFF070B14),
-    orbPrimary = Color(0xFF14315C),
-    orbSecondary = Color(0xFF0D3338),
-    orbTertiary = Color(0xFF211B44),
-    glassFill = Color(0xA6151C2B),
-    glassFillStrong = Color(0xCC161E2E),
-    glassFillSubtle = Color(0x78151D2C),
-    glassHighlightTop = Color(0x24FFFFFF),
-    glassBorderStart = Color(0x38FFFFFF),
-    glassBorderEnd = Color(0x12FFFFFF),
+    backdropBase = Color(0xFF05070D),
+    orbPrimary = Color(0xFF1B4C9E),
+    orbSecondary = Color(0xFF0C5A5C),
+    orbTertiary = Color(0xFF4A2591),
+    glassFill = Color(0x14FFFFFF),
+    glassFillStrong = Color(0x85182036),
+    glassFillSubtle = Color(0x14FFFFFF),
+    glassHighlightTop = Color(0x12FFFFFF),
+    glassBorderStart = Color(0x4DFFFFFF),
+    glassBorderEnd = Color(0x14FFFFFF),
     userBubbleTop = Color(0xE01A8CFF),
     userBubbleBottom = Color(0xE00062D1),
     userBubbleBorder = Color(0x4D99CEFF),
     userBubbleText = Color(0xFFFFFFFF),
-    assistantBubbleFill = Color(0xAD151C2C),
+    assistantBubbleFill = Color(0x1AFFFFFF),
     assistantBubbleBorder = Color(0x2EFFFFFF),
-    drawerFill = Color(0xE60F1522),
-    sheetFill = Color(0xF0111827)
+    drawerFill = Color(0x990C1120),
+    sheetFill = Color(0xFF12182A)
 )
 
 val LocalGlassPalette = staticCompositionLocalOf { LightGlassPalette }
@@ -130,6 +135,26 @@ private val DarkColors = darkColorScheme(
     onErrorContainer = Color(0xFFFFDAD6)
 )
 
+// No extra letter spacing (cleaner, iPhone-like text), and each paragraph picks its own
+// direction, so Arabic and Kurdish read right to left
+private fun TextStyle.clean() = copy(letterSpacing = 0.sp, textDirection = TextDirection.Content)
+
+private val AppTypography = Typography().run {
+    copy(
+        headlineMedium = headlineMedium.clean(),
+        headlineSmall = headlineSmall.clean(),
+        titleLarge = titleLarge.clean(),
+        titleMedium = titleMedium.clean(),
+        titleSmall = titleSmall.clean(),
+        bodyLarge = bodyLarge.clean(),
+        bodyMedium = bodyMedium.clean(),
+        bodySmall = bodySmall.clean(),
+        labelLarge = labelLarge.clean(),
+        labelMedium = labelMedium.clean(),
+        labelSmall = labelSmall.clean()
+    )
+}
+
 @Composable
 fun LumenChatTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
@@ -157,7 +182,13 @@ fun LumenChatTheme(
     CompositionLocalProvider(LocalGlassPalette provides glassPalette) {
         MaterialTheme(
             colorScheme = colorScheme,
-            content = content
-        )
+            typography = AppTypography
+        ) {
+            // Text with no explicit color would otherwise be black, also in dark mode
+            CompositionLocalProvider(
+                LocalContentColor provides colorScheme.onSurface,
+                content = content
+            )
+        }
     }
 }

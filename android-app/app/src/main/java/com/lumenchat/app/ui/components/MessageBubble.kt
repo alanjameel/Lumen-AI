@@ -102,7 +102,6 @@ fun MessageBubble(
                 )
 
             else -> Modifier
-                .widthIn(max = 340.dp)
                 .clip(bubbleShape)
                 .background(glass.assistantBubbleFill)
                 .background(
@@ -207,7 +206,7 @@ fun MessageBubble(
                     if (isUser) {
                         Text(
                             text = message.content,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = glass.userBubbleText
                         )
                     } else {
@@ -228,7 +227,8 @@ fun MessageBubble(
                         onClick = {
                             clipboard.setText(AnnotatedString(message.content))
                             onCopied()
-                        }
+                        },
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.ContentCopy,
@@ -241,7 +241,8 @@ fun MessageBubble(
 
                 if (!isUser && !message.isError && message.content.isNotBlank()) {
                     IconButton(
-                        onClick = { onToggleSpeak(message.id, message.content) }
+                        onClick = { onToggleSpeak(message.id, message.content) },
+                        modifier = Modifier.size(40.dp)
                     ) {
                         Icon(
                             imageVector = if (isSpeaking) Icons.Outlined.Stop else Icons.Outlined.VolumeUp,

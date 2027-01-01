@@ -7,8 +7,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -16,8 +23,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
+import dev.chrisbanes.haze.hazeEffect
 
 /**
  * Ambient luminous backdrop behind frosted glass surfaces (iOS-style soft atmospheric mesh).
@@ -81,43 +93,93 @@ fun AmbientGlassBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
+/** Content that glass surfaces blur. Null where there is nothing behind a surface to blur. */
+val LocalGlassBlurSource = compositionLocalOf<HazeState?> { null }
+
+/** Blurs whatever is behind this surface, like frosted glass, then tints it. */
+@Composable
+fun Modifier.frostedGlass(
+    source: HazeState?,
+    shape: Shape,
+    fill: Color,
+    blurRadius: Dp = 24.dp
+): Modifier {
+    val glass = LocalGlassPalette.current
+    val surface = if (source != null) {
+        Modifier.hazeEffect(
+            state = source,
+            style = HazeStyle(
+                backgroundColor = glass.backdropBase,
+                tints = listOf(HazeTint(fill)),
+                blurRadius = blurRadius,
+                noiseFactor = 0f
+            )
+        )
+    } else {
+        Modifier.background(fill)
+    }
+    return this.clip(shape).then(surface)
+}
+
 /**
- * Reusable iOS-style frosted translucent glass container with specular top sheen
- * and luminous directional rim border.
+ * iPhone-style glass surface: blurred background, soft tint and a thin light rim.
  */
 @Composable
 fun GlassContainer(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(24.dp),
     fillColor: Color? = null,
-    borderWidth: Dp = 1.dp,
+    borderWidth: Dp = 0.8.dp,
+    contentAlignment: Alignment = Alignment.TopStart,
     content: @Composable BoxScope.() -> Unit
 ) {
     val glass = LocalGlassPalette.current
-    val baseFill = fillColor ?: glass.glassFill
 
     Box(
         modifier = modifier
-            .clip(shape)
-            .background(baseFill)
+            .frostedGlass(
+                source = LocalGlassBlurSource.current,
+                shape = shape,
+                fill = fillColor ?: glass.glassFill
+            )
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(
-                        glass.glassHighlightTop,
-                        Color.Transparent
-                    )
+                    colors = listOf(glass.glassHighlightTop, Color.Transparent)
                 )
             )
             .border(
                 width = borderWidth,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        glass.glassBorderStart,
-                        glass.glassBorderEnd
-                    )
+                brush = Brush.verticalGradient(
+                    colors = listOf(glass.glassBorderStart, glass.glassBorderEnd)
                 ),
                 shape = shape
             ),
+        contentAlignment = contentAlignment,
         content = content
     )
+}
+
+/** Round glass button used in the top bar and next to the message box. */
+@Composable
+fun GlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    GlassContainer(
+        shape = CircleShape,
+        fillColor = LocalGlassPalette.current.glassFillStrong,
+        contentAlignment = Alignment.Center,
+        modifier = modifier.size(48.dp)
+    ) {
+        IconButton(onClick = onClick, modifier = Modifier.fillMaxSize()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
 }

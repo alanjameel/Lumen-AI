@@ -16,11 +16,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -37,6 +40,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -46,6 +50,7 @@ private sealed class MdBlock {
     data class Bullet(val text: String) : MdBlock()
     data class Code(val language: String, val code: String) : MdBlock()
     data class Paragraph(val text: String) : MdBlock()
+    data object Divider : MdBlock()
 }
 
 private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
@@ -74,9 +79,15 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
             continue
         }
 
-        val headingMatch = Regex("^(#{1,3})\\s+(.+)$").matchEntire(trimmed)
+        val headingMatch = Regex("^(#{1,6})\\s+(.+)$").matchEntire(trimmed)
         if (headingMatch != null) {
             blocks.add(MdBlock.Heading(headingMatch.groupValues[1].length, headingMatch.groupValues[2]))
+            i++
+            continue
+        }
+
+        if (Regex("^([-*_])(\\s*\\1){2,}$").matches(trimmed)) {
+            blocks.add(MdBlock.Divider)
             i++
             continue
         }
@@ -88,7 +99,7 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
             continue
         }
 
-        blocks.add(MdBlock.Paragraph(line))
+        blocks.add(MdBlock.Paragraph(trimmed))
         i++
     }
     return blocks
@@ -98,7 +109,7 @@ private fun parseMarkdownBlocks(raw: String): List<MdBlock> {
 private fun buildInlineMarkdown(text: String): AnnotatedString {
     val codeBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val codeColor = MaterialTheme.colorScheme.primary
-    val pattern = Regex("(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|`[^`]+`)")
+    val pattern = Regex("(\\*\\*[^*]+\\*\\*|\\*[^*]+\\*|(?<!\\w)_[^_]+_(?!\\w)|`[^`]+`)")
 
     return buildAnnotatedString {
         var lastIndex = 0
@@ -113,7 +124,8 @@ private fun buildInlineMarkdown(text: String): AnnotatedString {
                         append(token.drop(2).dropLast(2))
                     }
                 }
-                token.startsWith("*") && token.endsWith("*") -> {
+                (token.startsWith("*") && token.endsWith("*")) ||
+                    (token.startsWith("_") && token.endsWith("_")) -> {
                     withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
                         append(token.drop(1).dropLast(1))
                     }
@@ -146,53 +158,74 @@ fun MarkdownText(
 ) {
     val blocks = remember(markdown) { parseMarkdownBlocks(markdown) }
 
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        blocks.forEach { block ->
-            when (block) {
-                is MdBlock.Heading -> {
-                    Text(
-                        text = buildInlineMarkdown(block.text),
-                        style = when (block.level) {
-                            1 -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
-                            2 -> MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
-                            else -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
-                        },
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                is MdBlock.Bullet -> {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text(
-                            text = "•",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+    // Arabic and Kurdish replies put bullets and text on the right
+    val direction = if (isRightToLeft(markdown)) LayoutDirection.Rtl else LayoutDirection.Ltr
+
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            blocks.forEach { block ->
+                when (block) {
+                    is MdBlock.Heading -> {
                         Text(
                             text = buildInlineMarkdown(block.text),
-                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                            style = when (block.level) {
+                                1 -> MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
+                                2 -> MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                else -> MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)
+                            },
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    is MdBlock.Bullet -> {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "•",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = buildInlineMarkdown(block.text),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    MdBlock.Divider -> {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
+                    is MdBlock.Code -> {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            CodeBlockCard(language = block.language, code = block.code)
+                        }
+                    }
+                    is MdBlock.Paragraph -> {
+                        Text(
+                            text = buildInlineMarkdown(block.text),
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
-                is MdBlock.Code -> {
-                    CodeBlockCard(language = block.language, code = block.code)
-                }
-                is MdBlock.Paragraph -> {
-                    Text(
-                        text = buildInlineMarkdown(block.text),
-                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
             }
         }
     }
+}
+
+/** True when the first letter in the text belongs to a right-to-left script. */
+private fun isRightToLeft(text: String): Boolean {
+    val firstLetter = text.firstOrNull { it.isLetter() } ?: return false
+    val direction = Character.getDirectionality(firstLetter)
+    return direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
+        direction == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
 }
 
 @Composable

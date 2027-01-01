@@ -2,6 +2,9 @@ package com.lumenchat.app.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.lumenchat.app.BuildConfig
@@ -65,7 +68,6 @@ data class ChatUiState(
     val threads: List<ChatThread> = emptyList(),
     val activeChatId: String? = null,
     val messages: List<ChatMessage> = emptyList(),
-    val draftText: String = "",
     val pendingAttachments: List<PendingAttachment> = emptyList(),
     val isStreaming: Boolean = false,
     val isListening: Boolean = false,
@@ -75,9 +77,6 @@ data class ChatUiState(
 ) {
     val activeThread: ChatThread?
         get() = threads.firstOrNull { it.id == activeChatId }
-
-    val canSend: Boolean
-        get() = !isStreaming && (draftText.isNotBlank() || pendingAttachments.isNotEmpty())
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -95,6 +94,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
+
+    /**
+     * What is in the message box. Kept out of [uiState], which arrives a frame later and
+     * redraws the whole screen, so that fast typing stays smooth and loses no letters.
+     */
+    var draft by mutableStateOf("")
+        private set
 
     private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val snackbarEvents: SharedFlow<String> = _snackbarEvents.asSharedFlow()
@@ -316,7 +322,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onDraftChanged(text: String) {
-        _uiState.update { it.copy(draftText = text) }
+        draft = text
     }
 
     fun onListeningChanged(listening: Boolean) {
@@ -335,11 +341,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         stopGenerating()
         activeChatIdFlow.value = null
         streamingOverlayFlow.value = null
+        draft = ""
         _uiState.update {
             it.copy(
                 activeChatId = null,
                 messages = emptyList(),
-                draftText = "",
                 pendingAttachments = emptyList()
             )
         }
@@ -506,7 +512,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val currentState = _uiState.value
         if (currentState.isStreaming) return
 
-        val promptText = (overridePrompt ?: currentState.draftText).trim()
+        val promptText = (overridePrompt ?: draft).trim()
         val attachmentsToSend =
             if (overridePrompt != null) emptyList() else currentState.pendingAttachments
 
@@ -516,7 +522,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         ttsManager.stop()
 
         if (overridePrompt == null) {
-            _uiState.update { it.copy(draftText = "", pendingAttachments = emptyList()) }
+            draft = ""
+            _uiState.update { it.copy(pendingAttachments = emptyList()) }
         }
 
         activeStreamingJob = viewModelScope.launch {
