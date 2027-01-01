@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.lumenchat.app.BuildConfig
 import com.lumenchat.app.data.local.LumenDatabase
 import com.lumenchat.app.data.local.SettingsDataStore
 import com.lumenchat.app.data.model.AppSettings
@@ -15,6 +16,8 @@ import com.lumenchat.app.data.model.MessageRole
 import com.lumenchat.app.data.model.PendingAttachment
 import com.lumenchat.app.data.remote.GeminiChatService
 import com.lumenchat.app.data.repository.ChatRepository
+import com.lumenchat.app.util.AppReleaseInfo
+import com.lumenchat.app.util.AppUpdateManager
 import com.lumenchat.app.util.MediaProcessor
 import com.lumenchat.app.util.TtsManager
 import kotlinx.coroutines.CancellationException
@@ -22,6 +25,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -34,6 +38,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+enum class UpdateStatus {
+    IDLE,
+    CHECKING,
+    UP_TO_DATE,
+    AVAILABLE,
+    DOWNLOADING,
+    READY_TO_INSTALL,
+    ERROR
+}
+
+data class UpdateUiState(
+    val currentVersionName: String = BuildConfig.VERSION_NAME,
+    val status: UpdateStatus = UpdateStatus.IDLE,
+    val availableRelease: AppReleaseInfo? = null,
+    val downloadProgress: Float = 0f,
+    val downloadedApk: File? = null,
+    val statusMessage: String? = null,
+    val bannerDismissed: Boolean = false,
+    val dialogOpen: Boolean = false
+)
+
 data class ChatUiState(
     val threads: List<ChatThread> = emptyList(),
     val activeChatId: String? = null,
@@ -43,7 +68,8 @@ data class ChatUiState(
     val isStreaming: Boolean = false,
     val isListening: Boolean = false,
     val speakingMessageId: String? = null,
-    val settings: AppSettings = AppSettings()
+    val settings: AppSettings = AppSettings(),
+    val update: UpdateUiState = UpdateUiState()
 ) {
     val activeThread: ChatThread?
         get() = threads.firstOrNull { it.id == activeChatId }
@@ -113,6 +139,161 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     _uiState.update { it.copy(messages = merged) }
                 }
         }
+
+        // Silently check GitHub Releases for a newer APK on launch
+        checkForUpdates(silent = true)
+    }
+
+    fun checkForUpdates(silent: Boolean = false) {
+        if (_uiState.value.update.status == UpdateStatus.CHECKING ||
+            _uiState.value.update.status == UpdateStatus.DOWNLOADING
+        ) {
+            return
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                update = state.update.copy(
+                    status = UpdateStatus.CHECKING,
+                    statusMessage = if (silent) null else "Checking for updates…"
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            AppUpdateManager.fetchAvailableUpdate()
+                .onSuccess { release ->
+                    if (release != null) {
+                        _uiState.update { state ->
+                            state.copy(
+                                update = state.update.copy(
+                                    status = UpdateStatus.AVAILABLE,
+                                    availableRelease = release,
+                                    downloadedApk = null,
+                                    downloadProgress = 0f,
+                                    bannerDismissed = false,
+                                    statusMessage = "New version ${release.tagName} is ready."
+                                )
+                            )
+                        }
+                        if (!silent) {
+                            _uiState.update { state ->
+                                state.copy(update = state.update.copy(dialogOpen = true))
+                            }
+                        }
+                    } else {
+                        _uiState.update { state ->
+                            state.copy(
+                                update = state.update.copy(
+                                    status = UpdateStatus.UP_TO_DATE,
+                                    availableRelease = null,
+                                    statusMessage = "You're on the latest version (v${BuildConfig.VERSION_NAME})."
+                                )
+                            )
+                        }
+                        if (!silent) {
+                            emitSnackbar("You're up to date (v${BuildConfig.VERSION_NAME})")
+                        }
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { state ->
+                        state.copy(
+                            update = state.update.copy(
+                                status = if (silent) UpdateStatus.IDLE else UpdateStatus.ERROR,
+                                statusMessage = if (silent) null else (err.localizedMessage ?: "Couldn't check for updates.")
+                            )
+                        )
+                    }
+                    if (!silent) {
+                        emitSnackbar("Could not check for updates right now.")
+                    }
+                }
+        }
+    }
+
+    fun openUpdateDialog() {
+        _uiState.update { state ->
+            state.copy(update = state.update.copy(dialogOpen = true))
+        }
+    }
+
+    fun dismissUpdateDialog() {
+        _uiState.update { state ->
+            state.copy(update = state.update.copy(dialogOpen = false))
+        }
+    }
+
+    fun dismissUpdateBanner() {
+        _uiState.update { state ->
+            state.copy(update = state.update.copy(bannerDismissed = true))
+        }
+    }
+
+    fun startUpdateDownload(release: AppReleaseInfo) {
+        if (_uiState.value.update.status == UpdateStatus.DOWNLOADING) return
+
+        _uiState.update { state ->
+            state.copy(
+                update = state.update.copy(
+                    status = UpdateStatus.DOWNLOADING,
+                    downloadProgress = 0f,
+                    statusMessage = "Downloading ${release.tagName}…",
+                    dialogOpen = true
+                )
+            )
+        }
+
+        viewModelScope.launch {
+            AppUpdateManager.downloadApk(
+                context = appContext,
+                release = release,
+                onProgress = { progress ->
+                    _uiState.update { state ->
+                        state.copy(update = state.update.copy(downloadProgress = progress))
+                    }
+                }
+            )
+                .onSuccess { apkFile ->
+                    _uiState.update { state ->
+                        state.copy(
+                            update = state.update.copy(
+                                status = UpdateStatus.READY_TO_INSTALL,
+                                downloadedApk = apkFile,
+                                downloadProgress = 1f,
+                                statusMessage = "Ready to install ${release.tagName}."
+                            )
+                        )
+                    }
+                    if (AppUpdateManager.canInstallPackages(appContext)) {
+                        installDownloadedUpdate()
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { state ->
+                        state.copy(
+                            update = state.update.copy(
+                                status = UpdateStatus.ERROR,
+                                statusMessage = err.localizedMessage ?: "Failed to download update."
+                            )
+                        )
+                    }
+                    emitSnackbar("Update download failed. Please try again.")
+                }
+        }
+    }
+
+    fun installDownloadedUpdate() {
+        val apk = _uiState.value.update.downloadedApk ?: return
+        if (!apk.exists()) {
+            val release = _uiState.value.update.availableRelease ?: return
+            startUpdateDownload(release)
+            return
+        }
+        AppUpdateManager.launchApkInstaller(appContext, apk)
+            .onFailure { err ->
+                emitSnackbar(err.localizedMessage ?: "Could not open Android installer.")
+            }
     }
 
     fun onDraftChanged(text: String) {

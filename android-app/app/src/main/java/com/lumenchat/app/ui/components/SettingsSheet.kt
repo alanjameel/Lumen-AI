@@ -29,13 +29,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.size
 import com.lumenchat.app.data.model.AppSettings
+import com.lumenchat.app.viewmodel.UpdateStatus
+import com.lumenchat.app.viewmodel.UpdateUiState
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsSheet(
     settings: AppSettings,
+    updateState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateDialog: () -> Unit,
     onDismiss: () -> Unit,
     onSaveSystemInstruction: (String) -> Unit,
     onToggleAutoRead: (Boolean) -> Unit,
@@ -148,6 +156,80 @@ fun SettingsSheet(
                     Text("1.00x", style = MaterialTheme.typography.labelSmall)
                     Text("1.25x", style = MaterialTheme.typography.labelSmall)
                     Text("1.50x", style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            HorizontalDivider()
+
+            // App Updates
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(
+                        text = "App updates",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = when (updateState.status) {
+                            UpdateStatus.AVAILABLE ->
+                                "New version ${updateState.availableRelease?.tagName ?: ""} available"
+                            UpdateStatus.READY_TO_INSTALL ->
+                                "Update downloaded — tap to install"
+                            UpdateStatus.DOWNLOADING ->
+                                "Downloading update…"
+                            UpdateStatus.CHECKING ->
+                                "Checking for updates…"
+                            UpdateStatus.UP_TO_DATE ->
+                                "Up to date • v${updateState.currentVersionName}"
+                            UpdateStatus.ERROR ->
+                                updateState.statusMessage ?: "Check failed"
+                            UpdateStatus.IDLE ->
+                                "Installed version v${updateState.currentVersionName}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (updateState.status == UpdateStatus.AVAILABLE ||
+                            updateState.status == UpdateStatus.READY_TO_INSTALL
+                        ) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+                when (updateState.status) {
+                    UpdateStatus.AVAILABLE,
+                    UpdateStatus.READY_TO_INSTALL,
+                    UpdateStatus.DOWNLOADING -> {
+                        Button(
+                            onClick = {
+                                onDismiss()
+                                onOpenUpdateDialog()
+                            }
+                        ) {
+                            Text(
+                                if (updateState.status == UpdateStatus.READY_TO_INSTALL) "Install"
+                                else "Update"
+                            )
+                        }
+                    }
+
+                    UpdateStatus.CHECKING -> {
+                        OutlinedButton(onClick = {}, enabled = false) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp
+                            )
+                        }
+                    }
+
+                    else -> {
+                        OutlinedButton(onClick = onCheckForUpdates) {
+                            Text("Check")
+                        }
+                    }
                 }
             }
 

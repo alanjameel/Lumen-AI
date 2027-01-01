@@ -3,6 +3,9 @@
     <cache-path
         name="camera_captures"
         path="camera/" />
+    <cache-path
+        name="apk_updates"
+        path="updates/" />
     <files-path
         name="chat_attachments"
         path="attachments/" />

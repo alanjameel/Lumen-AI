@@ -1,11 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Download, Monitor, Moon, RotateCcw, Sun, Trash2, Volume2, X } from 'lucide-react';
+import { Download, Monitor, Moon, RefreshCw, RotateCcw, Sun, Trash2, Volume2, X } from 'lucide-react';
 import {
   DEFAULT_SYSTEM_INSTRUCTION,
   type ThemeMode,
   type UserSettings,
 } from '../types/chat';
 import { ttsManager } from '../services/TtsManager';
+import {
+  checkWebAppUpdate,
+  fetchLatestAndroidRelease,
+  type LatestAndroidRelease,
+} from '../services/appUpdates';
 
 interface SettingsModalProps {
   open: boolean;
@@ -23,12 +28,40 @@ export function SettingsModal({
   onRequestClearHistory,
 }: SettingsModalProps) {
   const [instructionDraft, setInstructionDraft] = useState(settings.systemInstruction);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateNote, setUpdateNote] = useState<string | null>(null);
+  const [latestApk, setLatestApk] = useState<LatestAndroidRelease | null>(null);
 
   useEffect(() => {
     if (open) {
       setInstructionDraft(settings.systemInstruction);
+      setUpdateNote(null);
     }
   }, [open, settings.systemInstruction]);
+
+  const handleCheckUpdates = async () => {
+    setCheckingUpdate(true);
+    setUpdateNote('Checking for updates…');
+    try {
+      const [webStatus, release] = await Promise.all([
+        checkWebAppUpdate().catch(() => 'unavailable' as const),
+        fetchLatestAndroidRelease().catch(() => null),
+      ]);
+      setLatestApk(release);
+      if (webStatus === 'updated') {
+        setUpdateNote('New version downloaded — reloading…');
+        setTimeout(() => window.location.reload(), 600);
+        return;
+      }
+      if (release) {
+        setUpdateNote(`Latest Android APK ready: ${release.tagName}`);
+      } else {
+        setUpdateNote('You are on the latest version.');
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -239,6 +272,48 @@ export function SettingsModal({
                 );
               })}
             </div>
+          </section>
+
+          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
+
+          {/* App Updates (Web & Android APK) */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]">
+                  App updates
+                </p>
+                <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+                  {updateNote ?? 'Check for the latest web and Android APK release'}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={() => {
+                  void handleCheckUpdates();
+                }}
+                className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#E8EFEA] text-[#1D2A23] dark:bg-[#252C28] dark:text-[#D5DFD8] hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
+                <span>{checkingUpdate ? 'Checking…' : 'Check'}</span>
+              </button>
+            </div>
+            {latestApk && (
+              <div className="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 bg-[#EAF5EE] dark:bg-[#132920] border border-[#C6E4D2] dark:border-[#1E4435]">
+                <span className="text-xs font-medium text-[#0F382B] dark:text-[#C8F0DE] truncate">
+                  Android {latestApk.tagName} ready
+                </span>
+                <a
+                  href={latestApk.apkUrl}
+                  rel="noopener noreferrer"
+                  className="min-h-[36px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#1B5E4B] text-white dark:bg-[#7BD9B3] dark:text-[#003828] hover:opacity-90 whitespace-nowrap shrink-0"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Update APK</span>
+                </a>
+              </div>
+            )}
           </section>
 
           <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />

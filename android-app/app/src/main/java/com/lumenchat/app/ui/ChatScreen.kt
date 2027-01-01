@@ -52,8 +52,10 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -97,6 +99,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
@@ -106,9 +111,12 @@ import com.lumenchat.app.data.model.ChatThread
 import com.lumenchat.app.data.model.PendingAttachment
 import com.lumenchat.app.ui.components.MessageBubble
 import com.lumenchat.app.ui.components.SettingsSheet
+import com.lumenchat.app.ui.components.UpdateDialog
+import com.lumenchat.app.util.AppUpdateManager
 import com.lumenchat.app.util.MediaProcessor
 import com.lumenchat.app.util.SpeechInputManager
 import com.lumenchat.app.viewmodel.ChatViewModel
+import com.lumenchat.app.viewmodel.UpdateStatus
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -130,6 +138,26 @@ fun ChatScreen(
     var threadToRename by remember { mutableStateOf<ChatThread?>(null) }
     var threadToDelete by remember { mutableStateOf<ChatThread?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+    var canInstallPackages by remember { mutableStateOf(AppUpdateManager.canInstallPackages(context)) }
+    var waitingForInstallPermission by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val allowed = AppUpdateManager.canInstallPackages(context)
+                canInstallPackages = allowed
+                if (waitingForInstallPermission && allowed &&
+                    uiState.update.status == UpdateStatus.READY_TO_INSTALL
+                ) {
+                    waitingForInstallPermission = false
+                    viewModel.installDownloadedUpdate()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val speechInputManager = remember(context) { SpeechInputManager(context) }
 
@@ -381,6 +409,68 @@ fun ChatScreen(
                     .imePadding()
                     .navigationBarsPadding()
             ) {
+                val showUpdateBanner =
+                    uiState.update.availableRelease != null &&
+                        !uiState.update.bannerDismissed &&
+                        (uiState.update.status == UpdateStatus.AVAILABLE ||
+                            uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+
+                AnimatedVisibility(visible = showUpdateBanner) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.SystemUpdate,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) {
+                                    "Update ${uiState.update.availableRelease?.tagName ?: ""} ready"
+                                } else {
+                                    "Update ${uiState.update.availableRelease?.tagName ?: ""} available"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Button(
+                                onClick = { viewModel.openUpdateDialog() },
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                            ) {
+                                Text(
+                                    if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) "Install"
+                                    else "Update"
+                                )
+                            }
+                            IconButton(
+                                onClick = { viewModel.dismissUpdateBanner() },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Dismiss update banner",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
                 if (uiState.messages.isEmpty()) {
                     EmptyChatState(
                         onSelectPrompt = { viewModel.sendMessage(it) },
@@ -509,11 +599,29 @@ fun ChatScreen(
     if (showSettingsSheet) {
         SettingsSheet(
             settings = uiState.settings,
+            updateState = uiState.update,
+            onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
+            onOpenUpdateDialog = { viewModel.openUpdateDialog() },
             onDismiss = { showSettingsSheet = false },
             onSaveSystemInstruction = { viewModel.updateSystemInstruction(it) },
             onToggleAutoRead = { viewModel.updateAutoRead(it) },
             onSpeechRateChanged = { viewModel.updateSpeechRate(it) },
             onClearAllHistory = { viewModel.clearAllHistory() }
+        )
+    }
+
+    // In-App Update Dialog
+    if (uiState.update.dialogOpen) {
+        UpdateDialog(
+            state = uiState.update,
+            needsInstallPermission = !canInstallPackages,
+            onDismiss = { viewModel.dismissUpdateDialog() },
+            onStartDownload = { release -> viewModel.startUpdateDownload(release) },
+            onInstallNow = { viewModel.installDownloadedUpdate() },
+            onOpenInstallPermission = {
+                waitingForInstallPermission = true
+                AppUpdateManager.openUnknownSourcesSettings(context)
+            }
         )
     }
 
