@@ -336,7 +336,7 @@ fun ChatScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Doves AI",
+                            text = "Lumen AI",
                             style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
                         )
                         IconButton(
@@ -523,7 +523,7 @@ fun ChatScreen(
                                 }
 
                                 Text(
-                                    text = uiState.activeThread?.title ?: "Doves AI",
+                                    text = uiState.activeThread?.title ?: "Lumen AI",
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.SemiBold
                                     ),
@@ -957,7 +957,7 @@ private fun EmptyChatState(
     ) {
         Image(
             painter = painterResource(R.drawable.doves_logo),
-            contentDescription = "Doves AI",
+            contentDescription = "Lumen AI",
             modifier = Modifier.size(68.dp)
         )
 
@@ -1233,7 +1233,7 @@ private fun BottomComposerBar(
                     onValueChange = onDraftChange,
                     placeholder = {
                         Text(
-                            text = "Message Doves AI…",
+                            text = "Message Lumen AI…",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     },

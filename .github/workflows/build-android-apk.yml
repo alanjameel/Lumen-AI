@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build Doves AI Android APK
+    name: Build Lumen AI Android APK
     runs-on: ubuntu-latest
 
     steps:
@@ -72,7 +72,7 @@ jobs:
           VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}"
           echo "code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
-          echo "Building Doves AI v${VERSION_NAME} (versionCode ${VERSION_CODE})"
+          echo "Building Lumen AI v${VERSION_NAME} (versionCode ${VERSION_CODE})"
 
       - name: Build Debug APK
         working-directory: android-app
@@ -92,12 +92,12 @@ jobs:
             echo '```' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk "DovesAI-v${{ steps.version.outputs.name }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "LumenAI-v${{ steps.version.outputs.name }}.apk"
 
       - name: Upload downloadable APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: DovesAI-Android-APK
+          name: LumenAI-Android-APK
           path: android-app/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
 
@@ -106,16 +106,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: v${{ steps.version.outputs.name }}
-          APK_FILE: android-app/DovesAI-v${{ steps.version.outputs.name }}.apk
+          APK_FILE: android-app/LumenAI-v${{ steps.version.outputs.name }}.apk
         shell: bash
         run: |
           COMMIT_MSG="$(git log -1 --pretty=%s)"
-          NOTES=$(printf "### What's new\n- %s\n\nOpen **Doves AI** on your phone and tap **Update** to install automatically, or download the APK below." "$COMMIT_MSG")
+          NOTES=$(printf "### What's new\n- %s\n\nOpen **Lumen AI** on your phone and tap **Update** to install automatically, or download the APK below." "$COMMIT_MSG")
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" "$APK_FILE" --clobber
           else
             gh release create "$TAG_NAME" "$APK_FILE" \
-              --title "Doves AI $TAG_NAME" \
+              --title "Lumen AI $TAG_NAME" \
               --notes "$NOTES" \
               --latest
           fi

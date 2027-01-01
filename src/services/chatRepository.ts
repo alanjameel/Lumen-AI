@@ -52,8 +52,8 @@ function sanitizeAttachments(attachments: AttachmentMeta[]): AttachmentMeta[] {
 
 function sanitizeSettings(settings: UserSettings): UserSettings {
   const validThemes: ThemeMode[] = ['system', 'light', 'dark'];
-  // People who never edited the old "Lumen" introduction get the new name
-  const instruction = (settings.systemInstruction ?? '').replace(/^You are Lumen,/, 'You are Doves AI,');
+  // Saved default introductions with an earlier app name get the current one
+  const instruction = (settings.systemInstruction ?? '').replace(/^You are (?:Lumen|Doves AI),/, 'You are Lumen AI,');
   return {
     systemInstruction: instruction.slice(0, 4000),
     autoReadResponses: Boolean(settings.autoReadResponses),

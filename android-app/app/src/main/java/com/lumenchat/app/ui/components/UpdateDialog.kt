@@ -84,7 +84,7 @@ fun UpdateDialog(
                     UpdateStatus.READY_TO_INSTALL -> {
                         Text(
                             text = if (needsInstallPermission) {
-                                "Download complete. Allow Doves AI to install updates, then return here to finish installing."
+                                "Download complete. Allow Lumen AI to install updates, then return here to finish installing."
                             } else {
                                 "Download complete. Tap Install now to update in place."
                             },

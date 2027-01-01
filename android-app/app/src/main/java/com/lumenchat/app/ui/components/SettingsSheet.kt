@@ -160,7 +160,7 @@ fun SettingsSheet(
 
             HorizontalDivider(color = glass.glassBorderEnd)
 
-            // AI Server URL (Published Doves AI backend)
+            // AI Server URL (Published Lumen AI backend)
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -176,7 +176,7 @@ fun SettingsSheet(
                     }
                 }
                 Text(
-                    text = "Paste your published Doves AI web link so AI chat works immediately (no Firebase setup needed).",
+                    text = "Paste your published Lumen AI web link so AI chat works immediately (no Firebase setup needed).",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

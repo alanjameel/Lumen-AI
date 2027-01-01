@@ -1,5 +1,5 @@
 {
-  "name": "Doves AI",
+  "name": "Lumen AI",
   "description": "Material 3 multimodal AI chat assistant with streaming Gemini responses, camera and photo picker, PDF Q&A, voice-to-text input, text-to-speech playback, and Cloud Firestore chat history.",
   "requestFramePermissions": ["camera", "microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

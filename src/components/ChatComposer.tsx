@@ -219,7 +219,7 @@ export function ChatComposer({
             value={draftText}
             onChange={(e) => onDraftChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Message Doves AI…"
+            placeholder="Message Lumen AI…"
             className="flex-1 min-w-0 py-2.5 px-1 bg-transparent text-[15px] leading-6 text-[#0E1420] dark:text-[#F2F6FC] placeholder:text-[#66758A] dark:placeholder:text-[#8A99B0] focus:outline-none resize-none max-h-[104px] overflow-y-auto"
           />
 

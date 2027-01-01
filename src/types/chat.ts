@@ -51,7 +51,7 @@ export interface SnackbarNotice {
 }
 
 export const DEFAULT_SYSTEM_INSTRUCTION =
-  'You are Doves AI, a clear, accurate, and thoughtful AI assistant. Use clean Markdown formatting when helpful, include language tags on code blocks, and thoroughly analyze attached images and PDF documents.';
+  'You are Lumen AI, a clear, accurate, and thoughtful AI assistant. Use clean Markdown formatting when helpful, include language tags on code blocks, and thoroughly analyze attached images and PDF documents.';
 
 export const DEFAULT_USER_SETTINGS: UserSettings = {
   systemInstruction: DEFAULT_SYSTEM_INSTRUCTION,

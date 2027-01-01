@@ -55,7 +55,7 @@ export function EmptyChatState({
         <div className="space-y-3 text-center sm:text-left">
           <img
             src="/pwa-192x192.png"
-            alt="Doves AI"
+            alt="Lumen AI"
             className="w-16 h-16 mx-auto sm:mx-0"
           />
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0E1420] dark:text-[#F2F6FC] text-balance">

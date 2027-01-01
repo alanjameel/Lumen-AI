@@ -1,4 +1,4 @@
-# Doves AI — Native Android App (Kotlin + Jetpack Compose + Material 3)
+# Lumen AI — Native Android App (Kotlin + Jetpack Compose + Material 3)
 
 ## Features Implemented
 - **Firebase AI Logic (`gemini-4-hydrogen`) + App Check**: Real-time token streaming via Kotlin Coroutines & Flow (`generateContentStream`), protected with Play Integrity (release) and Debug App Check (debug).

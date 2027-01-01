@@ -40,7 +40,7 @@ export function PWAInstallButton({ variant = 'drawer' }: PWAInstallButtonProps) 
           type="button"
           onClick={() => void handleClick()}
           className="min-h-[40px] px-3 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#007AFF]/14 text-[#005CC4] dark:bg-[#38A0FF]/20 dark:text-[#CFE7FF] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
-          aria-label="Install Doves AI app"
+          aria-label="Install Lumen AI app"
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
           <span>Install</span>
@@ -101,7 +101,7 @@ function InstallGuideDialog({
             id="pwa-install-guide-title"
             className="font-display text-base font-semibold text-[#0E1420] dark:text-[#F2F6FC]"
           >
-            {isIOS ? 'Install on iPhone or iPad' : 'Install Doves AI on your phone'}
+            {isIOS ? 'Install on iPhone or iPad' : 'Install Lumen AI on your phone'}
           </h3>
           <button
             type="button"
@@ -122,7 +122,7 @@ function InstallGuideDialog({
               Scroll down and tap <strong>Add to Home Screen</strong>.
             </li>
             <li>
-              Tap <strong>Add</strong> to launch Doves AI full-screen from your home screen.
+              Tap <strong>Add</strong> to launch Lumen AI full-screen from your home screen.
             </li>
           </ol>
         ) : (

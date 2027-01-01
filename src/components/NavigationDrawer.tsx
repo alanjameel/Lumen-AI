@@ -87,7 +87,7 @@ export function NavigationDrawer({
       <div className="p-4 space-y-3">
         <div className="flex items-center justify-between px-1">
           <span className="font-display text-base font-semibold tracking-tight text-[#0E1420] dark:text-[#F2F6FC]">
-            Doves AI
+            Lumen AI
           </span>
           <button
             type="button"

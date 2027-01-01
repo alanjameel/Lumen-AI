@@ -20,8 +20,8 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'Doves AI',
-          short_name: 'Doves AI',
+          name: 'Lumen AI',
+          short_name: 'Lumen AI',
           description:
             'Material 3 multimodal AI chat assistant with streaming Gemini responses, camera and photo picker, PDF Q&A, voice input, and text-to-speech.',
           theme_color: '#D97757',

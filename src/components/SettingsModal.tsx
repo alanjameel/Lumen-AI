@@ -330,7 +330,7 @@ export function SettingsModal({
             </div>
             <a
               href="/api/android-project.zip"
-              download="DovesAI-Android-Studio.zip"
+              download="LumenAI-Android-Studio.zip"
               className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#007AFF]/14 text-[#005CC4] dark:bg-[#38A0FF]/20 dark:text-[#CBE5FF] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
