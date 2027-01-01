@@ -124,7 +124,7 @@ service cloud.firestore {
     match /users/{userId}/chats/{chatId} {
       allow get: if isVerifiedOwner(userId)
         && isValidId(chatId)
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
 
       allow list: if isVerifiedOwner(userId)
         && existing().ownerId == request.auth.uid;
@@ -162,7 +162,7 @@ service cloud.firestore {
         allow get: if isVerifiedOwner(userId)
           && isValidId(chatId)
           && isValidId(messageId)
-          && existing().ownerId == request.auth.uid
+          && (resource == null || existing().ownerId == request.auth.uid)
           && ownsParentChat(userId, chatId);
 
         allow list: if isVerifiedOwner(userId)
@@ -204,7 +204,7 @@ service cloud.firestore {
     match /users/{userId}/settings/{settingId} {
       allow get: if isVerifiedOwner(userId)
         && settingId == 'preferences'
-        && existing().ownerId == request.auth.uid;
+        && (resource == null || existing().ownerId == request.auth.uid);
 
       allow create: if isVerifiedOwner(userId)
         && settingId == 'preferences'
