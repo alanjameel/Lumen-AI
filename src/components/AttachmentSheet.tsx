@@ -29,20 +29,20 @@ export function AttachmentSheet({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex items-end justify-center bg-black/40 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Attach media or document"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-3xl bg-white dark:bg-[#1C211E] border-t border-x border-[#DCE3DD] dark:border-[#2A312C] px-4 pt-3 pb-6 shadow-2xl"
+        className="w-full max-w-lg rounded-t-3xl ios-glass-strong px-4 pt-3 pb-6"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Material 3 Bottom Sheet Drag Handle */}
-        <div className="w-10 h-1.5 rounded-full bg-[#C5CFC7] dark:bg-[#3A433D] mx-auto mb-4" />
+        {/* Sheet Drag Handle */}
+        <div className="w-10 h-1.5 rounded-full bg-black/15 dark:bg-white/25 mx-auto mb-4" />
 
-        <h2 className="font-display text-base font-semibold px-2 mb-2 text-[#161D19] dark:text-[#EDF2EE]">
+        <h2 className="font-display text-base font-semibold px-2 mb-2 text-[#0E1420] dark:text-[#F2F6FC]">
           Add attachment
         </h2>
 
@@ -53,16 +53,16 @@ export function AttachmentSheet({
               onClose();
               onTakePhoto();
             }}
-            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[#EFF4F0] dark:hover:bg-[#252C28] transition-colors"
+            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#D3EFE0] dark:bg-[#124838] text-[#1B5E4B] dark:text-[#7BD9B3] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#007AFF]/12 dark:bg-[#38A0FF]/20 text-[#007AFF] dark:text-[#5CB0FF] flex items-center justify-center shrink-0">
               <Camera className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#161D19] dark:text-[#EDF2EE]">
+              <p className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]">
                 Take Photo
               </p>
-              <p className="text-xs text-[#54625A] dark:text-[#96A59C]">
+              <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                 Capture a photo directly with your camera
               </p>
             </div>
@@ -74,16 +74,16 @@ export function AttachmentSheet({
               onClose();
               onChooseGallery();
             }}
-            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[#EFF4F0] dark:hover:bg-[#252C28] transition-colors"
+            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#D3EFE0] dark:bg-[#124838] text-[#1B5E4B] dark:text-[#7BD9B3] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#007AFF]/12 dark:bg-[#38A0FF]/20 text-[#007AFF] dark:text-[#5CB0FF] flex items-center justify-center shrink-0">
               <ImageIcon className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#161D19] dark:text-[#EDF2EE]">
+              <p className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]">
                 Choose from Gallery
               </p>
-              <p className="text-xs text-[#54625A] dark:text-[#96A59C]">
+              <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                 Select photos · automatically resized for fast sending
               </p>
             </div>
@@ -95,16 +95,16 @@ export function AttachmentSheet({
               onClose();
               onAttachPdf();
             }}
-            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-[#EFF4F0] dark:hover:bg-[#252C28] transition-colors"
+            className="w-full min-h-[60px] px-3 py-2.5 rounded-2xl flex items-center gap-3.5 text-left hover:bg-black/5 dark:hover:bg-white/8 transition-colors"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#FCE8E6] dark:bg-[#4E1B18] text-[#BA1A1A] dark:text-[#FFB4AB] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-2xl bg-[#FCE8E6] dark:bg-[#4E1B18] text-[#D93025] dark:text-[#FF8A80] flex items-center justify-center shrink-0">
               <FileText className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#161D19] dark:text-[#EDF2EE]">
+              <p className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]">
                 Attach PDF
               </p>
-              <p className="text-xs text-[#54625A] dark:text-[#96A59C]">
+              <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                 Ask questions about PDF documents · up to 15 MB
               </p>
             </div>

@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lumenchat.app.data.model.AppSettings
+import com.lumenchat.app.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -18,14 +19,18 @@ class SettingsDataStore(private val context: Context) {
         val SYSTEM_INSTRUCTION = stringPreferencesKey("system_instruction")
         val AUTO_READ_RESPONSES = booleanPreferencesKey("auto_read_responses")
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
+        val rawTheme = prefs[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name
+        val parsedTheme = runCatching { ThemeMode.valueOf(rawTheme) }.getOrDefault(ThemeMode.SYSTEM)
         AppSettings(
             systemInstruction = prefs[Keys.SYSTEM_INSTRUCTION]
                 ?: AppSettings.DEFAULT_SYSTEM_INSTRUCTION,
             autoReadResponses = prefs[Keys.AUTO_READ_RESPONSES] ?: false,
-            speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.75f, 1.5f)
+            speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.75f, 1.5f),
+            themeMode = parsedTheme
         )
     }
 
@@ -44,6 +49,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun updateSpeechRate(rate: Float) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.SPEECH_RATE] = rate.coerceIn(0.75f, 1.5f)
+        }
+    }
+
+    suspend fun updateThemeMode(mode: ThemeMode) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = mode.name
         }
     }
 }

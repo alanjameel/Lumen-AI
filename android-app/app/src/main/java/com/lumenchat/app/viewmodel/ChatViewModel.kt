@@ -14,6 +14,7 @@ import com.lumenchat.app.data.model.ChatMessage
 import com.lumenchat.app.data.model.ChatThread
 import com.lumenchat.app.data.model.MessageRole
 import com.lumenchat.app.data.model.PendingAttachment
+import com.lumenchat.app.data.model.ThemeMode
 import com.lumenchat.app.data.remote.GeminiChatService
 import com.lumenchat.app.data.repository.ChatRepository
 import com.lumenchat.app.util.AppReleaseInfo
@@ -448,6 +449,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             settingsStore.updateSpeechRate(rate)
         }
+    }
+
+    fun updateThemeMode(mode: ThemeMode) {
+        viewModelScope.launch {
+            settingsStore.updateThemeMode(mode)
+        }
+    }
+
+    fun toggleDayNight(currentlyDark: Boolean) {
+        val next = if (currentlyDark) ThemeMode.LIGHT else ThemeMode.DARK
+        updateThemeMode(next)
     }
 
     fun stopGenerating() {

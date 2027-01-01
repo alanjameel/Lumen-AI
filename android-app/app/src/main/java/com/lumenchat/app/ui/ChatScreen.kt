@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,38 +47,42 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -94,6 +99,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -112,6 +119,9 @@ import com.lumenchat.app.data.model.PendingAttachment
 import com.lumenchat.app.ui.components.MessageBubble
 import com.lumenchat.app.ui.components.SettingsSheet
 import com.lumenchat.app.ui.components.UpdateDialog
+import com.lumenchat.app.ui.theme.AmbientGlassBackdrop
+import com.lumenchat.app.ui.theme.GlassContainer
+import com.lumenchat.app.ui.theme.LocalGlassPalette
 import com.lumenchat.app.util.AppUpdateManager
 import com.lumenchat.app.util.MediaProcessor
 import com.lumenchat.app.util.SpeechInputManager
@@ -126,6 +136,7 @@ fun ChatScreen(
     viewModel: ChatViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val glass = LocalGlassPalette.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -284,37 +295,73 @@ fun ChatScreen(
         }
     }
 
+    val drawerItemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = MaterialTheme.colorScheme.primary.copy(
+            alpha = if (glass.isDark) 0.24f else 0.14f
+        ),
+        unselectedContainerColor = Color.Transparent,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurface,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
-            ModalDrawerSheet {
+            ModalDrawerSheet(
+                drawerContainerColor = glass.drawerFill,
+                drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp)
+            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp)
+                        .padding(14.dp)
                 ) {
-                    Text(
-                        text = "Lumen Chat",
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "Lumen Chat",
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold)
+                        )
+                        IconButton(
+                            onClick = { viewModel.toggleDayNight(glass.isDark) },
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Icon(
+                                imageVector = if (glass.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                contentDescription = if (glass.isDark) "Switch to Light Mode" else "Switch to Night Mode",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
 
-                    FilledTonalButton(
+                    Button(
                         onClick = {
                             viewModel.startNewChat()
                             scope.launch { drawerState.close() }
                         },
+                        shape = RoundedCornerShape(18.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp)
                     ) {
                         Icon(Icons.Default.Add, contentDescription = null)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("New Chat")
+                        Text("New Chat", fontWeight = FontWeight.Medium)
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    HorizontalDivider()
+                    HorizontalDivider(color = glass.glassBorderEnd)
                     Spacer(modifier = Modifier.height(8.dp))
 
                     LazyColumn(
@@ -331,6 +378,8 @@ fun ChatScreen(
                                     )
                                 },
                                 selected = thread.id == uiState.activeChatId,
+                                colors = drawerItemColors,
+                                shape = RoundedCornerShape(16.dp),
                                 onClick = {
                                     viewModel.selectChat(thread.id)
                                     scope.launch { drawerState.close() }
@@ -363,204 +412,300 @@ fun ChatScreen(
                         }
                     }
 
-                    HorizontalDivider()
+                    HorizontalDivider(color = glass.glassBorderEnd)
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    NavigationDrawerItem(
+                        label = { Text(if (glass.isDark) "Light Mode" else "Night Mode") },
+                        selected = false,
+                        colors = drawerItemColors,
+                        shape = RoundedCornerShape(16.dp),
+                        icon = {
+                            Icon(
+                                imageVector = if (glass.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = { viewModel.toggleDayNight(glass.isDark) }
+                    )
+
                     NavigationDrawerItem(
                         label = { Text("Settings") },
                         selected = false,
+                        colors = drawerItemColors,
+                        shape = RoundedCornerShape(16.dp),
                         icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
                         onClick = {
                             scope.launch { drawerState.close() }
                             showSettingsSheet = true
-                        },
-                        modifier = Modifier.padding(top = 6.dp)
+                        }
                     )
                 }
             }
         }
     ) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            topBar = {
-                TopAppBar(
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open chat history")
-                        }
-                    },
-                    title = {
-                        Text(
-                            text = uiState.activeThread?.title ?: "New Chat",
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.startNewChat() }) {
-                            Icon(Icons.Outlined.AddComment, contentDescription = "New Chat")
-                        }
-                    }
-                )
-            }
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .imePadding()
-                    .navigationBarsPadding()
-            ) {
-                val showUpdateBanner =
-                    uiState.update.availableRelease != null &&
-                        !uiState.update.bannerDismissed &&
-                        (uiState.update.status == UpdateStatus.AVAILABLE ||
-                            uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+        Box(modifier = Modifier.fillMaxSize()) {
+            AmbientGlassBackdrop()
 
-                AnimatedVisibility(visible = showUpdateBanner) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.SystemUpdate,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) {
-                                    "Update ${uiState.update.availableRelease?.tagName ?: ""} ready"
-                                } else {
-                                    "Update ${uiState.update.availableRelease?.tagName ?: ""} available"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Button(
-                                onClick = { viewModel.openUpdateDialog() },
-                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) "Install"
-                                    else "Update"
-                                )
-                            }
-                            IconButton(
-                                onClick = { viewModel.dismissUpdateBanner() },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Dismiss update banner",
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (uiState.messages.isEmpty()) {
-                    EmptyChatState(
-                        onSelectPrompt = { viewModel.sendMessage(it) },
-                        modifier = Modifier.weight(1f)
-                    )
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(uiState.messages, key = { it.id }) { message ->
-                            MessageBubble(
-                                message = message,
-                                isSpeaking = uiState.speakingMessageId == message.id,
-                                onToggleSpeak = { id, content ->
-                                    viewModel.toggleSpeakMessage(id, content)
-                                },
-                                onRetry = { viewModel.retryFailedMessage(it) },
-                                onOpenImage = { fullScreenImage = it },
-                                onCopied = { viewModel.emitSnackbar("Copied to clipboard") }
-                            )
-                        }
-                    }
-                }
-
-                // Stop Generating Button
-                AnimatedVisibility(visible = uiState.isStreaming) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                topBar = {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        contentAlignment = Alignment.Center
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        FilledTonalButton(onClick = { viewModel.stopGenerating() }) {
-                            Icon(
-                                imageVector = Icons.Default.Stop,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Stop generating")
+                        GlassContainer(
+                            shape = RoundedCornerShape(24.dp),
+                            fillColor = glass.glassFillStrong,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconButton(
+                                    onClick = { scope.launch { drawerState.open() } },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Menu,
+                                        contentDescription = "Open chat history",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+
+                                Text(
+                                    text = uiState.activeThread?.title ?: "Lumen Chat",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.SemiBold
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 6.dp)
+                                )
+
+                                IconButton(
+                                    onClick = { viewModel.toggleDayNight(glass.isDark) },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (glass.isDark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                                        contentDescription = if (glass.isDark) "Switch to Light Mode" else "Switch to Night Mode",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+
+                                IconButton(
+                                    onClick = { viewModel.startNewChat() },
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.AddComment,
+                                        contentDescription = "New Chat",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
                         }
                     }
                 }
+            ) { innerPadding ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding)
+                        .imePadding()
+                        .navigationBarsPadding()
+                ) {
+                    val showUpdateBanner =
+                        uiState.update.availableRelease != null &&
+                            !uiState.update.bannerDismissed &&
+                            (uiState.update.status == UpdateStatus.AVAILABLE ||
+                                uiState.update.status == UpdateStatus.READY_TO_INSTALL)
 
-                // Voice Listening Banner
-                AnimatedVisibility(visible = uiState.isListening) {
-                    ListeningIndicatorBanner(onStop = handleMicToggle)
-                }
+                    AnimatedVisibility(visible = showUpdateBanner) {
+                        GlassContainer(
+                            shape = RoundedCornerShape(20.dp),
+                            fillColor = glass.glassFillStrong,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.SystemUpdate,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) {
+                                        "Update ${uiState.update.availableRelease?.tagName ?: ""} ready"
+                                    } else {
+                                        "Update ${uiState.update.availableRelease?.tagName ?: ""} available"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = { viewModel.openUpdateDialog() },
+                                    shape = RoundedCornerShape(14.dp),
+                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        if (uiState.update.status == UpdateStatus.READY_TO_INSTALL) "Install"
+                                        else "Update"
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { viewModel.dismissUpdateBanner() },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Dismiss update banner",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
-                // Horizontal Attachment Preview Row
-                if (uiState.pendingAttachments.isNotEmpty()) {
-                    AttachmentPreviewRow(
-                        attachments = uiState.pendingAttachments,
-                        onRemove = { viewModel.removePendingAttachment(it) }
+                    if (uiState.messages.isEmpty()) {
+                        EmptyChatState(
+                            onSelectPrompt = { viewModel.sendMessage(it) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(uiState.messages, key = { it.id }) { message ->
+                                MessageBubble(
+                                    message = message,
+                                    isSpeaking = uiState.speakingMessageId == message.id,
+                                    onToggleSpeak = { id, content ->
+                                        viewModel.toggleSpeakMessage(id, content)
+                                    },
+                                    onRetry = { viewModel.retryFailedMessage(it) },
+                                    onOpenImage = { fullScreenImage = it },
+                                    onCopied = { viewModel.emitSnackbar("Copied to clipboard") }
+                                )
+                            }
+                        }
+                    }
+
+                    // Stop Generating Button
+                    AnimatedVisibility(visible = uiState.isStreaming) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GlassContainer(
+                                shape = RoundedCornerShape(20.dp),
+                                fillColor = glass.glassFillStrong,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .clickable { viewModel.stopGenerating() }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Stop,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Stop generating",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Voice Listening Banner
+                    AnimatedVisibility(visible = uiState.isListening) {
+                        ListeningIndicatorBanner(onStop = handleMicToggle)
+                    }
+
+                    // Horizontal Attachment Preview Row
+                    if (uiState.pendingAttachments.isNotEmpty()) {
+                        AttachmentPreviewRow(
+                            attachments = uiState.pendingAttachments,
+                            onRemove = { viewModel.removePendingAttachment(it) }
+                        )
+                    }
+
+                    // Bottom Frosted Glass Composer Capsule
+                    BottomComposerBar(
+                        draft = uiState.draftText,
+                        onDraftChange = { viewModel.onDraftChanged(it) },
+                        isListening = uiState.isListening,
+                        canSend = uiState.canSend,
+                        onOpenAttachSheet = { showAttachmentSheet = true },
+                        onMicClick = handleMicToggle,
+                        onSendClick = {
+                            if (uiState.isListening) {
+                                speechInputManager.stopListening()
+                                viewModel.onListeningChanged(false)
+                            }
+                            viewModel.sendMessage()
+                        }
                     )
                 }
-
-                // Bottom Input Bar
-                BottomComposerBar(
-                    draft = uiState.draftText,
-                    onDraftChange = { viewModel.onDraftChanged(it) },
-                    isListening = uiState.isListening,
-                    canSend = uiState.canSend,
-                    onOpenAttachSheet = { showAttachmentSheet = true },
-                    onMicClick = handleMicToggle,
-                    onSendClick = {
-                        if (uiState.isListening) {
-                            speechInputManager.stopListening()
-                            viewModel.onListeningChanged(false)
-                        }
-                        viewModel.sendMessage()
-                    }
-                )
             }
         }
     }
 
     // Modal Bottom Sheet for Camera / Gallery / PDF
     if (showAttachmentSheet) {
-        ModalBottomSheet(onDismissRequest = { showAttachmentSheet = false }) {
+        val transparentListColors = ListItemDefaults.colors(containerColor = Color.Transparent)
+        ModalBottomSheet(
+            onDismissRequest = { showAttachmentSheet = false },
+            containerColor = glass.sheetFill
+        ) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 ListItem(
+                    colors = transparentListColors,
                     headlineContent = { Text("Take Photo") },
                     supportingContent = { Text("Capture a photo with your camera") },
-                    leadingContent = { Icon(Icons.Outlined.CameraAlt, contentDescription = null) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Outlined.CameraAlt,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
                     modifier = Modifier.clickable {
                         showAttachmentSheet = false
                         val hasCam = ContextCompat.checkSelfPermission(
@@ -572,9 +717,16 @@ fun ChatScreen(
                     }
                 )
                 ListItem(
+                    colors = transparentListColors,
                     headlineContent = { Text("Choose from Gallery") },
                     supportingContent = { Text("Pick photos with Android Photo Picker") },
-                    leadingContent = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Outlined.PhotoLibrary,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
                     modifier = Modifier.clickable {
                         showAttachmentSheet = false
                         galleryLauncher.launch(
@@ -583,9 +735,16 @@ fun ChatScreen(
                     }
                 )
                 ListItem(
+                    colors = transparentListColors,
                     headlineContent = { Text("Attach PDF") },
                     supportingContent = { Text("Ask questions about PDF documents (max 15 MB)") },
-                    leadingContent = { Icon(Icons.Outlined.Description, contentDescription = null) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Outlined.Description,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
                     modifier = Modifier.clickable {
                         showAttachmentSheet = false
                         pdfPickerLauncher.launch(arrayOf("application/pdf"))
@@ -602,6 +761,7 @@ fun ChatScreen(
             updateState = uiState.update,
             onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
             onOpenUpdateDialog = { viewModel.openUpdateDialog() },
+            onThemeModeChanged = { viewModel.updateThemeMode(it) },
             onDismiss = { showSettingsSheet = false },
             onSaveSystemInstruction = { viewModel.updateSystemInstruction(it) },
             onToggleAutoRead = { viewModel.updateAutoRead(it) },
@@ -661,12 +821,14 @@ fun ChatScreen(
         var newTitle by remember(thread.id) { mutableStateOf(thread.title) }
         AlertDialog(
             onDismissRequest = { threadToRename = null },
+            containerColor = glass.sheetFill,
             title = { Text("Rename chat") },
             text = {
                 OutlinedTextField(
                     value = newTitle,
                     onValueChange = { newTitle = it },
                     singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     label = { Text("Title") }
                 )
             },
@@ -688,6 +850,7 @@ fun ChatScreen(
     threadToDelete?.let { thread ->
         AlertDialog(
             onDismissRequest = { threadToDelete = null },
+            containerColor = glass.sheetFill,
             title = { Text("Delete chat?") },
             text = { Text("\"${thread.title}\" and all its messages will be deleted.") },
             confirmButton = {
@@ -712,6 +875,7 @@ private fun EmptyChatState(
     onSelectPrompt: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glass = LocalGlassPalette.current
     val starterPrompts = listOf(
         "Explain Kotlin Flow vs StateFlow with a Compose example",
         "Summarize the key takeaways from a PDF I'm about to attach",
@@ -721,28 +885,63 @@ private fun EmptyChatState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 22.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        GlassContainer(
+            shape = RoundedCornerShape(22.dp),
+            fillColor = glass.glassFillStrong,
+            modifier = Modifier.size(62.dp)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(18.dp))
+
         Text(
             text = "What would you like to explore?",
-            style = MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "Ask by text or voice, attach photos, or drop in a PDF for Q&A.",
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.height(24.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             starterPrompts.forEach { prompt ->
-                AssistChip(
-                    onClick = { onSelectPrompt(prompt) },
-                    label = { Text(prompt, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                GlassContainer(
+                    shape = RoundedCornerShape(20.dp),
+                    fillColor = glass.glassFill,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable { onSelectPrompt(prompt) }
+                ) {
+                    Text(
+                        text = prompt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                    )
+                }
             }
         }
     }
@@ -760,15 +959,17 @@ private fun ListeningIndicatorBanner(onStop: () -> Unit) {
         label = "scale"
     )
 
-    Surface(
-        color = MaterialTheme.colorScheme.errorContainer,
-        shape = RoundedCornerShape(16.dp),
+    GlassContainer(
+        shape = RoundedCornerShape(20.dp),
+        fillColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.88f),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -800,6 +1001,7 @@ private fun AttachmentPreviewRow(
     attachments: List<PendingAttachment>,
     onRemove: (String) -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     LazyRow(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -813,7 +1015,7 @@ private fun AttachmentPreviewRow(
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                     )
                     IconButton(
                         onClick = { onRemove(item.id) },
@@ -832,9 +1034,9 @@ private fun AttachmentPreviewRow(
                     }
                 }
             } else {
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                GlassContainer(
+                    shape = RoundedCornerShape(16.dp),
+                    fillColor = glass.glassFillStrong
                 ) {
                     Row(
                         modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
@@ -881,48 +1083,98 @@ private fun BottomComposerBar(
     onMicClick: () -> Unit,
     onSendClick: () -> Unit
 ) {
-    Row(
+    val glass = LocalGlassPalette.current
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.Bottom,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
-        IconButton(onClick = onOpenAttachSheet) {
-            Icon(Icons.Default.Add, contentDescription = "Add attachment")
-        }
+        GlassContainer(
+            shape = RoundedCornerShape(28.dp),
+            fillColor = glass.glassFillStrong,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                IconButton(
+                    onClick = onOpenAttachSheet,
+                    modifier = Modifier.size(44.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Add attachment",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
-        OutlinedTextField(
-            value = draft,
-            onValueChange = onDraftChange,
-            placeholder = { Text("Message Lumen…") },
-            maxLines = 4,
-            shape = RoundedCornerShape(24.dp),
-            modifier = Modifier.weight(1f)
-        )
-
-        IconButton(
-            onClick = onMicClick,
-            colors = if (isListening) {
-                IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.error,
-                    contentColor = MaterialTheme.colorScheme.onError
+                TextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    placeholder = {
+                        Text(
+                            text = "Message Lumen…",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    maxLines = 4,
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                        disabledContainerColor = Color.Transparent,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        disabledIndicatorColor = Color.Transparent
+                    ),
+                    modifier = Modifier.weight(1f)
                 )
-            } else {
-                IconButtonDefaults.iconButtonColors()
-            }
-        ) {
-            Icon(
-                imageVector = if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
-                contentDescription = if (isListening) "Stop voice input" else "Voice input"
-            )
-        }
 
-        FilledIconButton(
-            onClick = onSendClick,
-            enabled = canSend
-        ) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send message")
+                IconButton(
+                    onClick = onMicClick,
+                    modifier = Modifier.size(44.dp),
+                    colors = if (isListening) {
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        )
+                    } else {
+                        IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (isListening) Icons.Default.MicOff else Icons.Default.Mic,
+                        contentDescription = if (isListening) "Stop voice input" else "Voice input"
+                    )
+                }
+
+                FilledIconButton(
+                    onClick = onSendClick,
+                    enabled = canSend,
+                    shape = CircleShape,
+                    modifier = Modifier
+                        .padding(end = 2.dp, bottom = 2.dp)
+                        .size(42.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                        disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.65f)
+                    )
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Send message",
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+            }
         }
     }
 }

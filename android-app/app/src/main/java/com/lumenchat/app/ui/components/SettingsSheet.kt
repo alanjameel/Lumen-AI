@@ -1,18 +1,31 @@
 package com.lumenchat.app.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -28,11 +41,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.layout.size
 import com.lumenchat.app.data.model.AppSettings
+import com.lumenchat.app.data.model.ThemeMode
+import com.lumenchat.app.ui.theme.LocalGlassPalette
 import com.lumenchat.app.viewmodel.UpdateStatus
 import com.lumenchat.app.viewmodel.UpdateUiState
 import java.util.Locale
@@ -44,21 +58,26 @@ fun SettingsSheet(
     updateState: UpdateUiState,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
+    onThemeModeChanged: (ThemeMode) -> Unit,
     onDismiss: () -> Unit,
     onSaveSystemInstruction: (String) -> Unit,
     onToggleAutoRead: (Boolean) -> Unit,
     onSpeechRateChanged: (Float) -> Unit,
     onClearAllHistory: () -> Unit
 ) {
+    val glass = LocalGlassPalette.current
     var instructionDraft by remember(settings.systemInstruction) {
         mutableStateOf(settings.systemInstruction)
     }
     var showClearConfirm by remember { mutableStateOf(false) }
 
-    ModalBottomSheet(onDismissRequest = {
-        onSaveSystemInstruction(instructionDraft)
-        onDismiss()
-    }) {
+    ModalBottomSheet(
+        onDismissRequest = {
+            onSaveSystemInstruction(instructionDraft)
+            onDismiss()
+        },
+        containerColor = glass.sheetFill
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -70,6 +89,71 @@ fun SettingsSheet(
                 text = "Settings",
                 style = MaterialTheme.typography.titleLarge
             )
+
+            // Appearance: System / Light / Night Mode Segmented Selector
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Appearance",
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(glass.glassFillSubtle)
+                        .border(1.dp, glass.glassBorderEnd, RoundedCornerShape(18.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val modes = listOf(
+                        Triple(ThemeMode.SYSTEM, "System", Icons.Outlined.Smartphone),
+                        Triple(ThemeMode.LIGHT, "Light", Icons.Outlined.LightMode),
+                        Triple(ThemeMode.DARK, "Night", Icons.Outlined.DarkMode)
+                    )
+                    modes.forEach { (mode, label, icon) ->
+                        val selected = settings.themeMode == mode
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else Color.Transparent
+                                )
+                                .clickable { onThemeModeChanged(mode) }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = icon,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = glass.glassBorderEnd)
 
             // Custom AI System Instructions
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -97,11 +181,12 @@ fun SettingsSheet(
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 5,
+                    shape = RoundedCornerShape(18.dp),
                     placeholder = { Text("Customize the AI persona and tone...") }
                 )
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = glass.glassBorderEnd)
 
             // Auto-read toggle
             Row(
@@ -159,7 +244,7 @@ fun SettingsSheet(
                 }
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = glass.glassBorderEnd)
 
             // App Updates
             Row(
@@ -233,7 +318,7 @@ fun SettingsSheet(
                 }
             }
 
-            HorizontalDivider()
+            HorizontalDivider(color = glass.glassBorderEnd)
 
             // Clear All History
             Row(

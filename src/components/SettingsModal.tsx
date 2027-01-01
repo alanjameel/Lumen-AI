@@ -89,33 +89,33 @@ export function SettingsModal({
   const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
     { value: 'system', label: 'System', icon: Monitor },
     { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'dark', label: 'Night', icon: Moon },
   ];
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 bg-black/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 flex items-end sm:items-center justify-center sm:p-4 bg-black/40 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-[#1C211E] border border-[#DCE3DD] dark:border-[#2A312C] shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-lg max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl ios-glass-strong overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E5ECE6] dark:border-[#282F2A]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-black/8 dark:border-white/10">
           <h2
             id="settings-modal-title"
-            className="font-display text-lg font-semibold text-[#151B17] dark:text-[#EDF2EE]"
+            className="font-display text-lg font-semibold text-[#0E1420] dark:text-[#F2F6FC]"
           >
             Settings
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-[#4B5850] dark:text-[#9AA8A0] hover:bg-[#EBF0EC] dark:hover:bg-[#262D28] transition-colors"
+            className="min-w-[44px] min-h-[44px] -mr-2 rounded-full flex items-center justify-center text-[#526074] dark:text-[#9AA8BC] hover:bg-black/6 dark:hover:bg-white/10 transition-colors"
             aria-label="Close settings"
           >
             <X className="w-5 h-5" />
@@ -124,12 +124,41 @@ export function SettingsModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Appearance (System / Light / Night) */}
+          <section className="space-y-2.5">
+            <h3 className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]">
+              Appearance
+            </h3>
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl ios-glass-subtle">
+              {themeOptions.map(({ value, label, icon: Icon }) => {
+                const active = settings.themeMode === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => onSave({ themeMode: value })}
+                    className={`min-h-[42px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-all whitespace-nowrap ${
+                      active
+                        ? 'bg-[#007AFF] dark:bg-[#38A0FF] text-white dark:text-[#001D3D] shadow-sm'
+                        : 'text-[#526074] dark:text-[#9AA8BC] hover:text-[#0E1420] dark:hover:text-[#F0F4FA]'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          <hr className="border-black/8 dark:border-white/10" />
+
           {/* System Instructions */}
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="system-instruction-input"
-                className="text-sm font-medium text-[#181D1A] dark:text-[#E7ECE8]"
+                className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]"
               >
                 System instructions
               </label>
@@ -139,13 +168,13 @@ export function SettingsModal({
                   setInstructionDraft(DEFAULT_SYSTEM_INSTRUCTION);
                   onSave({ systemInstruction: DEFAULT_SYSTEM_INSTRUCTION });
                 }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-[#1B5E4B] dark:text-[#7BD9B3] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#007AFF] dark:text-[#4EA8FF] hover:underline"
               >
                 <RotateCcw className="w-3 h-3" />
                 <span>Reset default</span>
               </button>
             </div>
-            <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+            <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
               Customize your assistant&apos;s persona, tone, and formatting style.
             </p>
             <textarea
@@ -156,25 +185,25 @@ export function SettingsModal({
               onChange={(e) => setInstructionDraft(e.target.value)}
               onBlur={handleSaveInstructions}
               placeholder="e.g., Be concise, answer like a senior Android engineer, and show Kotlin examples."
-              className="w-full rounded-2xl px-3.5 py-3 text-sm leading-relaxed bg-[#F4F7F4] dark:bg-[#131715] text-[#181D1A] dark:text-[#E4EAE6] border border-[#D4DDD6] dark:border-[#2C342F] focus:outline-none focus:border-[#1B5E4B] dark:focus:border-[#7BD9B3] resize-none"
+              className="w-full rounded-2xl px-3.5 py-3 text-sm leading-relaxed bg-white/65 dark:bg-[#0D1321]/75 text-[#0E1420] dark:text-[#F0F4FA] border border-black/10 dark:border-white/12 focus:outline-none focus:border-[#007AFF] dark:focus:border-[#4EA8FF] resize-none"
             />
           </section>
 
-          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
+          <hr className="border-black/8 dark:border-white/10" />
 
           {/* Voice & Text-to-Speech */}
           <section className="space-y-4">
-            <h3 className="text-sm font-medium text-[#181D1A] dark:text-[#E7ECE8]">
+            <h3 className="text-sm font-medium text-[#0E1420] dark:text-[#F0F4FA]">
               Text-to-speech playback
             </h3>
 
             {/* Auto-read toggle */}
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]">
+                <p className="text-sm font-medium text-[#0E1420] dark:text-[#EEF3FA]">
                   Auto-read AI responses
                 </p>
-                <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+                <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                   Read each assistant reply aloud automatically when generation completes
                 </p>
               </div>
@@ -185,17 +214,17 @@ export function SettingsModal({
                 onClick={() =>
                   onSave({ autoReadResponses: !settings.autoReadResponses })
                 }
-                className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1B5E4B] dark:focus-visible:ring-[#7BD9B3] ${
+                className={`relative inline-flex h-8 w-14 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007AFF] dark:focus-visible:ring-[#4EA8FF] ${
                   settings.autoReadResponses
-                    ? 'bg-[#1B5E4B] border-[#1B5E4B] dark:bg-[#7BD9B3] dark:border-[#7BD9B3]'
-                    : 'bg-[#DDE4DE] border-[#78847C] dark:bg-[#2A312C] dark:border-[#6F7B73]'
+                    ? 'bg-[#007AFF] border-[#007AFF] dark:bg-[#38A0FF] dark:border-[#38A0FF]'
+                    : 'bg-black/12 border-black/20 dark:bg-white/14 dark:border-white/25'
                 }`}
               >
                 <span
-                  className={`inline-block rounded-full transition-transform ${
+                  className={`inline-block rounded-full transition-transform shadow-xs ${
                     settings.autoReadResponses
-                      ? 'h-5 w-5 translate-x-7 bg-white dark:bg-[#003828]'
-                      : 'h-4 w-4 translate-x-1 bg-[#5D6A62] dark:bg-[#9AA8A0]'
+                      ? 'h-5 w-5 translate-x-7 bg-white dark:bg-[#001D3D]'
+                      : 'h-4 w-4 translate-x-1 bg-white dark:bg-[#C6D2E4]'
                   }`}
                 />
               </button>
@@ -206,18 +235,18 @@ export function SettingsModal({
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="speech-rate-slider"
-                  className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]"
+                  className="text-sm font-medium text-[#0E1420] dark:text-[#EEF3FA]"
                 >
                   Speech rate
                 </label>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-medium tabular-nums text-[#1B5E4B] dark:text-[#7BD9B3]">
+                  <span className="font-mono text-xs font-medium tabular-nums text-[#007AFF] dark:text-[#4EA8FF]">
                     {settings.speechRate.toFixed(2)}×
                   </span>
                   <button
                     type="button"
                     onClick={handleTestVoice}
-                    className="min-h-[32px] px-2.5 rounded-full inline-flex items-center gap-1 text-xs font-medium bg-[#E8EFEA] dark:bg-[#252C28] text-[#1D2A23] dark:text-[#D5DFD8] hover:opacity-90 transition-opacity"
+                    className="min-h-[32px] px-2.5 rounded-full inline-flex items-center gap-1 text-xs font-medium ios-glass-subtle text-[#0E1420] dark:text-[#E2EAF6] hover:opacity-90 transition-opacity"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
                     <span>Test</span>
@@ -234,9 +263,9 @@ export function SettingsModal({
                 onChange={(e) =>
                   onSave({ speechRate: parseFloat(e.target.value) })
                 }
-                className="w-full accent-[#1B5E4B] dark:accent-[#7BD9B3] cursor-pointer"
+                className="w-full accent-[#007AFF] dark:accent-[#38A0FF] cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] font-mono tabular-nums text-[#5D6B63] dark:text-[#8E9C94]">
+              <div className="flex justify-between text-[11px] font-mono tabular-nums text-[#526074] dark:text-[#9AA8BC]">
                 <span>0.75×</span>
                 <span>1.00×</span>
                 <span>1.25×</span>
@@ -245,45 +274,16 @@ export function SettingsModal({
             </div>
           </section>
 
-          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
-
-          {/* Appearance */}
-          <section className="space-y-2.5">
-            <h3 className="text-sm font-medium text-[#181D1A] dark:text-[#E7ECE8]">
-              Appearance
-            </h3>
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#EFF3EF] dark:bg-[#131715]">
-              {themeOptions.map(({ value, label, icon: Icon }) => {
-                const active = settings.themeMode === value;
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => onSave({ themeMode: value })}
-                    className={`min-h-[42px] px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-white dark:bg-[#252C28] text-[#111714] dark:text-[#EEF3EF] shadow-xs'
-                        : 'text-[#515F57] dark:text-[#96A59C] hover:text-[#181D1A] dark:hover:text-[#E2E6E2]'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
+          <hr className="border-black/8 dark:border-white/10" />
 
           {/* App Updates (Web & Android APK) */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]">
+                <p className="text-sm font-medium text-[#0E1420] dark:text-[#EEF3FA]">
                   App updates
                 </p>
-                <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+                <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                   {updateNote ?? 'Check for the latest web and Android APK release'}
                 </p>
               </div>
@@ -293,21 +293,21 @@ export function SettingsModal({
                 onClick={() => {
                   void handleCheckUpdates();
                 }}
-                className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#E8EFEA] text-[#1D2A23] dark:bg-[#252C28] dark:text-[#D5DFD8] hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap shrink-0"
+                className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium ios-glass-subtle text-[#0E1420] dark:text-[#E2EAF6] hover:opacity-90 disabled:opacity-60 transition-opacity whitespace-nowrap shrink-0"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${checkingUpdate ? 'animate-spin' : ''}`} />
                 <span>{checkingUpdate ? 'Checking…' : 'Check'}</span>
               </button>
             </div>
             {latestApk && (
-              <div className="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 bg-[#EAF5EE] dark:bg-[#132920] border border-[#C6E4D2] dark:border-[#1E4435]">
-                <span className="text-xs font-medium text-[#0F382B] dark:text-[#C8F0DE] truncate">
+              <div className="flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 bg-[#007AFF]/10 dark:bg-[#38A0FF]/15 border border-[#007AFF]/25 dark:border-[#38A0FF]/30">
+                <span className="text-xs font-medium text-[#004A99] dark:text-[#D4EAFF] truncate">
                   Android {latestApk.tagName} ready
                 </span>
                 <a
                   href={latestApk.apkUrl}
                   rel="noopener noreferrer"
-                  className="min-h-[36px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#1B5E4B] text-white dark:bg-[#7BD9B3] dark:text-[#003828] hover:opacity-90 whitespace-nowrap shrink-0"
+                  className="min-h-[36px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#007AFF] text-white dark:bg-[#38A0FF] dark:text-[#001D3D] hover:opacity-90 whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
                   <span>Update APK</span>
@@ -316,44 +316,44 @@ export function SettingsModal({
             )}
           </section>
 
-          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
+          <hr className="border-black/8 dark:border-white/10" />
 
           {/* Native Android Studio Project Download */}
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]">
+              <p className="text-sm font-medium text-[#0E1420] dark:text-[#EEF3FA]">
                 Android Studio project
               </p>
-              <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+              <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                 Download Kotlin + Jetpack Compose source to build an APK
               </p>
             </div>
             <a
               href="/api/android-project.zip"
               download="LumenChat-Android-Studio.zip"
-              className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#D3EFE0] text-[#08291F] dark:bg-[#124838] dark:text-[#D6F5E6] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#007AFF]/14 text-[#005CC4] dark:bg-[#38A0FF]/20 dark:text-[#CBE5FF] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
               <span>Download ZIP</span>
             </a>
           </section>
 
-          <hr className="border-[#E5ECE6] dark:border-[#282F2A]" />
+          <hr className="border-black/8 dark:border-white/10" />
 
           {/* Clear Chat History */}
           <section className="flex items-center justify-between gap-4">
             <div className="min-w-0">
-              <p className="text-sm font-medium text-[#1D2420] dark:text-[#E0E6E2]">
+              <p className="text-sm font-medium text-[#0E1420] dark:text-[#EEF3FA]">
                 Clear all chat history
               </p>
-              <p className="text-xs text-[#55635B] dark:text-[#95A39A]">
+              <p className="text-xs text-[#526074] dark:text-[#9AA8BC]">
                 Permanently remove all saved conversations and cached previews
               </p>
             </div>
             <button
               type="button"
               onClick={onRequestClearHistory}
-              className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#FCE8E6] text-[#8C1D18] dark:bg-[#4E1B18] dark:text-[#FFB4AB] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-4 rounded-full inline-flex items-center gap-1.5 text-xs font-medium bg-[#FCE8E6] text-[#B3261E] dark:bg-[#4E1B18] dark:text-[#FF8A80] hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear all</span>
@@ -362,14 +362,14 @@ export function SettingsModal({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 border-t border-[#E5ECE6] dark:border-[#282F2A] flex justify-end">
+        <div className="px-6 py-3.5 border-t border-black/8 dark:border-white/10 flex justify-end">
           <button
             type="button"
             onClick={() => {
               handleSaveInstructions();
               onClose();
             }}
-            className="min-h-[44px] px-6 rounded-full bg-[#1B5E4B] text-white dark:bg-[#7BD9B3] dark:text-[#003828] text-sm font-medium hover:opacity-95 transition-opacity"
+            className="min-h-[44px] px-6 rounded-full bg-[#007AFF] text-white dark:bg-[#38A0FF] dark:text-[#001D3D] text-sm font-medium hover:opacity-95 transition-opacity"
           >
             Done
           </button>

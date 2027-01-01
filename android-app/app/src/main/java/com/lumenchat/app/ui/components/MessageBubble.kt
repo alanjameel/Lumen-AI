@@ -1,8 +1,10 @@
 package com.lumenchat.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -31,6 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -41,6 +45,7 @@ import com.lumenchat.app.data.model.AttachmentMeta
 import com.lumenchat.app.data.model.AttachmentType
 import com.lumenchat.app.data.model.ChatMessage
 import com.lumenchat.app.data.model.MessageRole
+import com.lumenchat.app.ui.theme.LocalGlassPalette
 import com.lumenchat.app.util.MediaProcessor
 import java.io.File
 
@@ -56,6 +61,7 @@ fun MessageBubble(
     modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
+    val glass = LocalGlassPalette.current
     val isUser = message.role == MessageRole.USER
 
     Column(
@@ -63,31 +69,59 @@ fun MessageBubble(
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
         val bubbleShape = if (isUser) {
-            RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 22.dp, bottomEnd = 6.dp)
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 24.dp, bottomEnd = 8.dp)
         } else {
-            RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 6.dp, bottomEnd = 22.dp)
+            RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp, bottomStart = 8.dp, bottomEnd = 24.dp)
         }
 
-        val containerColor = when {
-            isUser -> MaterialTheme.colorScheme.primaryContainer
-            message.isError -> MaterialTheme.colorScheme.errorContainer
-            else -> MaterialTheme.colorScheme.surfaceContainer
-        }
-
-        Surface(
-            shape = bubbleShape,
-            color = containerColor,
-            border = if (!isUser) {
-                BorderStroke(
-                    1.dp,
-                    if (message.isError) MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
-                    else MaterialTheme.colorScheme.outlineVariant
+        val bubbleModifier = when {
+            isUser -> Modifier
+                .widthIn(max = 340.dp)
+                .clip(bubbleShape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(glass.userBubbleTop, glass.userBubbleBottom)
+                    )
                 )
-            } else null,
-            modifier = Modifier.widthIn(max = 340.dp)
-        ) {
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(glass.userBubbleBorder, Color.Transparent)
+                    ),
+                    shape = bubbleShape
+                )
+
+            message.isError -> Modifier
+                .widthIn(max = 340.dp)
+                .clip(bubbleShape)
+                .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.85f))
+                .border(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
+                    shape = bubbleShape
+                )
+
+            else -> Modifier
+                .widthIn(max = 340.dp)
+                .clip(bubbleShape)
+                .background(glass.assistantBubbleFill)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(glass.glassHighlightTop, Color.Transparent)
+                    )
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(glass.glassBorderStart, glass.glassBorderEnd)
+                    ),
+                    shape = bubbleShape
+                )
+        }
+
+        Box(modifier = bubbleModifier) {
             Column(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val imageAttachments = message.attachments.filter { it.type == AttachmentType.IMAGE }
@@ -106,7 +140,12 @@ fun MessageBubble(
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier
                                     .size(132.dp)
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        1.dp,
+                                        Color.White.copy(alpha = 0.35f),
+                                        RoundedCornerShape(16.dp)
+                                    )
                                     .clickable { onOpenImage(img) }
                             )
                         }
@@ -117,8 +156,12 @@ fun MessageBubble(
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         pdfAttachments.forEach { pdf ->
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isUser) {
+                                    Color.White.copy(alpha = 0.2f)
+                                } else {
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                                }
                             ) {
                                 Row(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
@@ -127,7 +170,7 @@ fun MessageBubble(
                                     Icon(
                                         imageVector = Icons.Outlined.Description,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.error,
+                                        tint = if (isUser) Color.White else MaterialTheme.colorScheme.error,
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
@@ -135,13 +178,18 @@ fun MessageBubble(
                                         Text(
                                             text = pdf.displayName,
                                             style = MaterialTheme.typography.labelLarge,
+                                            color = if (isUser) Color.White else MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "PDF • ${MediaProcessor.formatFileSize(pdf.sizeBytes)}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = if (isUser) {
+                                                Color.White.copy(alpha = 0.85f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            }
                                         )
                                     }
                                 }
@@ -160,7 +208,7 @@ fun MessageBubble(
                         Text(
                             text = message.content,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                            color = glass.userBubbleText
                         )
                     } else {
                         MarkdownText(markdown = message.content)

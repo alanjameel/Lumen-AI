@@ -4,7 +4,9 @@ import {
   AlertTriangle,
   Info,
   Menu,
+  Moon,
   SquarePen,
+  Sun,
   X,
 } from 'lucide-react';
 import { useChatViewModel } from './viewmodels/useChatViewModel';
@@ -68,10 +70,14 @@ export default function App() {
     }
   };
 
-  const currentTitle = vm.activeThread?.title || 'New chat';
+  const handleToggleDayNight = () => {
+    void vm.updateSettings({ themeMode: vm.isDark ? 'light' : 'dark' });
+  };
+
+  const currentTitle = vm.activeThread?.title || 'Lumen Chat';
 
   return (
-    <div className="h-dvh w-full flex overflow-hidden bg-[#F6F8F6] dark:bg-[#111412] text-[#181D1A] dark:text-[#E2E6E2]">
+    <div className="h-dvh w-full flex overflow-hidden ios-ambient-bg text-[#0E1420] dark:text-[#F0F4FA] transition-colors duration-300">
       {/* Hidden native file inputs */}
       <input
         ref={galleryInputRef}
@@ -100,7 +106,7 @@ export default function App() {
         }}
       />
 
-      {/* Collapsible Material 3 Navigation Drawer */}
+      {/* Collapsible Frosted Glass Navigation Drawer */}
       <NavigationDrawer
         desktopOpen={desktopDrawerOpen}
         mobileOpen={mobileDrawerOpen}
@@ -108,6 +114,8 @@ export default function App() {
         threads={vm.threads}
         activeChatId={vm.activeChatId}
         user={vm.user}
+        isDark={vm.isDark}
+        onToggleDayNight={handleToggleDayNight}
         onNewChat={vm.startNewChat}
         onSelectChat={vm.selectChat}
         onRenameChat={(id, title) => {
@@ -125,35 +133,46 @@ export default function App() {
 
       {/* Main Chat Surface */}
       <div className="flex-1 min-w-0 flex flex-col h-full relative">
-        {/* Compact Material 3 Top App Bar */}
-        <header className="shrink-0 h-14 px-2 sm:px-4 flex items-center justify-between gap-3 bg-[#F6F8F6]/90 dark:bg-[#111412]/90 backdrop-blur-md border-b border-[#E3EAE4] dark:border-[#202622]">
-          <button
-            type="button"
-            onClick={handleMenuToggle}
-            className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#2B3730] dark:text-[#C5D1C9] hover:bg-[#E5ECE6] dark:hover:bg-[#212723] transition-colors shrink-0"
-            aria-label="Toggle navigation drawer"
-            title="Menu"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          <h2 className="flex-1 min-w-0 font-display text-[15px] sm:text-base font-semibold text-center sm:text-left truncate text-[#141B17] dark:text-[#EDF2EE]">
-            {currentTitle}
-          </h2>
-
-          <div className="flex items-center gap-1 shrink-0">
-            <PWAInstallButton variant="compact" />
+        {/* Floating iOS Frosted Glass Top Bar */}
+        <div className="shrink-0 px-3 sm:px-5 pt-2.5 pb-1.5 z-10">
+          <header className="h-14 px-2 sm:px-3 rounded-[24px] ios-glass-strong flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={vm.startNewChat}
-              className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#1B5E4B] dark:text-[#7BD9B3] hover:bg-[#E5ECE6] dark:hover:bg-[#212723] transition-colors shrink-0"
-              aria-label="Start new chat"
-              title="New chat"
+              onClick={handleMenuToggle}
+              className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#1F2C40] dark:text-[#D9E3F2] hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0"
+              aria-label="Toggle navigation drawer"
+              title="Menu"
             >
-              <SquarePen className="w-5 h-5" />
+              <Menu className="w-5 h-5" />
             </button>
-          </div>
-        </header>
+
+            <h2 className="flex-1 min-w-0 font-display text-[15px] sm:text-base font-semibold text-center sm:text-left truncate text-[#0E1420] dark:text-[#F2F6FC]">
+              {currentTitle}
+            </h2>
+
+            <div className="flex items-center gap-1 shrink-0">
+              <PWAInstallButton variant="compact" />
+              <button
+                type="button"
+                onClick={handleToggleDayNight}
+                className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#007AFF] dark:text-[#4EA8FF] hover:bg-[#007AFF]/10 dark:hover:bg-[#38A0FF]/15 transition-colors shrink-0"
+                aria-label={vm.isDark ? 'Switch to Light Mode' : 'Switch to Night Mode'}
+                title={vm.isDark ? 'Switch to Light Mode' : 'Switch to Night Mode'}
+              >
+                {vm.isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </button>
+              <button
+                type="button"
+                onClick={vm.startNewChat}
+                className="min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center text-[#1F2C40] dark:text-[#D9E3F2] hover:bg-black/5 dark:hover:bg-white/10 transition-colors shrink-0"
+                aria-label="Start new chat"
+                title="New chat"
+              >
+                <SquarePen className="w-5 h-5" />
+              </button>
+            </div>
+          </header>
+        </div>
 
         <OfflineBanner />
 
@@ -172,7 +191,7 @@ export default function App() {
               onTriggerImagePicker={() => setAttachmentSheetOpen(true)}
             />
           ) : (
-            <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 py-5 space-y-5">
+            <div className="w-full max-w-3xl mx-auto px-3 sm:px-6 py-4 space-y-5">
               {vm.messages.map((msg) => (
                 <MessageBubble
                   key={msg.id}
@@ -191,18 +210,18 @@ export default function App() {
           )}
         </main>
 
-        {/* Material 3 Snackbar */}
+        {/* Frosted Glass Snackbar */}
         {vm.snackbar && (
           <div className="pointer-events-none fixed bottom-24 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-24px)] max-w-md flex justify-center">
             <div
               role="status"
               aria-live="polite"
-              className={`pointer-events-auto w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-lg border text-sm ${
+              className={`pointer-events-auto w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl shadow-xl backdrop-blur-2xl border text-sm ${
                 vm.snackbar.tone === 'error'
-                  ? 'bg-[#3B1816] text-[#FFDAD6] border-[#692B28]'
+                  ? 'bg-[#451414]/88 text-[#FFDAD6] border-[#FF8A80]/30'
                   : vm.snackbar.tone === 'warning'
-                    ? 'bg-[#332712] text-[#FDE6B8] border-[#5E481F]'
-                    : 'bg-[#1F2722] text-[#E6ECE8] border-[#313B35]'
+                    ? 'bg-[#3B2B10]/88 text-[#FDE6B8] border-[#F7C97E]/30'
+                    : 'bg-[#121A2A]/86 text-[#F0F4FA] border-white/15'
               }`}
             >
               <div className="flex items-center gap-2.5 min-w-0">
@@ -227,7 +246,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Bottom Input Bar */}
+        {/* Floating Frosted Glass Input Bar */}
         <ChatComposer
           draftText={vm.draftText}
           onDraftChange={vm.setDraftText}

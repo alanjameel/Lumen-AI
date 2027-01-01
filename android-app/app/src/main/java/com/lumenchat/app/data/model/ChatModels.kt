@@ -53,10 +53,17 @@ data class ChatMessage(
     val createdAt: Long = System.currentTimeMillis()
 )
 
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
 data class AppSettings(
     val systemInstruction: String = DEFAULT_SYSTEM_INSTRUCTION,
     val autoReadResponses: Boolean = false,
-    val speechRate: Float = 1.0f
+    val speechRate: Float = 1.0f,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
     companion object {
         const val DEFAULT_SYSTEM_INSTRUCTION =

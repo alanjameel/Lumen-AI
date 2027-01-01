@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.lumenchat.app.ui.theme.LocalGlassPalette
 import com.lumenchat.app.util.AppReleaseInfo
 import com.lumenchat.app.util.MediaProcessor
 import com.lumenchat.app.viewmodel.UpdateStatus
@@ -30,8 +31,10 @@ fun UpdateDialog(
     onOpenInstallPermission: () -> Unit
 ) {
     val release = state.availableRelease ?: return
+    val glass = LocalGlassPalette.current
 
     AlertDialog(
+        containerColor = glass.sheetFill,
         onDismissRequest = {
             if (state.status != UpdateStatus.DOWNLOADING) {
                 onDismiss()

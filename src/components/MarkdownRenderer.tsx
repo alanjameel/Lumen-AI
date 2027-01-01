@@ -22,20 +22,20 @@ function CodeBlock({ language, code }: CodeBlockProps) {
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-2xl border border-[#D4DDD6] dark:border-[#2E3631] bg-[#F1F5F2] dark:bg-[#121614]">
-      <div className="flex items-center justify-between px-4 py-2 border-b border-[#D4DDD6] dark:border-[#2E3631] bg-[#E8EFEA] dark:bg-[#181D1A]">
-        <span className="font-mono text-xs text-[#46534B] dark:text-[#9AA89F]">
+    <div className="my-3 overflow-hidden rounded-2xl border border-black/8 dark:border-white/12 bg-white/60 dark:bg-[#0A101C]/75">
+      <div className="flex items-center justify-between px-4 py-2 border-b border-black/8 dark:border-white/10 bg-black/[0.03] dark:bg-white/[0.04]">
+        <span className="font-mono text-xs text-[#526074] dark:text-[#9AA8BC]">
           {language || 'code'}
         </span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[#2A372F] dark:text-[#C8D4CC] hover:bg-[#DCE6DF] dark:hover:bg-[#252C28] transition-colors whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-[#2A394D] dark:text-[#CBD6E6] hover:bg-black/6 dark:hover:bg-white/10 transition-colors whitespace-nowrap shrink-0"
           aria-label="Copy code block"
         >
           {copied ? (
             <>
-              <Check className="w-3.5 h-3.5 text-[#1B5E4B] dark:text-[#7BD9B3]" />
+              <Check className="w-3.5 h-3.5 text-[#007AFF] dark:text-[#4EA8FF]" />
               <span>Copied</span>
             </>
           ) : (
@@ -46,7 +46,7 @@ function CodeBlock({ language, code }: CodeBlockProps) {
           )}
         </button>
       </div>
-      <pre className="p-4 overflow-x-auto text-[13px] leading-relaxed font-mono text-[#181D1A] dark:text-[#E2E8E4]">
+      <pre className="p-4 overflow-x-auto text-[13px] leading-relaxed font-mono text-[#0E1420] dark:text-[#E6EDF7]">
         <code>{code}</code>
       </pre>
     </div>
@@ -61,7 +61,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
   content,
 }: MarkdownRendererProps) {
   return (
-    <div className="markdown-body text-[15px] leading-[1.65] text-[#181D1A] dark:text-[#E3E8E4] break-words space-y-2.5">
+    <div className="markdown-body text-[15px] leading-[1.65] text-[#0E1420] dark:text-[#EDF2FA] break-words space-y-2.5">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -70,21 +70,21 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           h1({ children }) {
             return (
-              <h1 className="font-display text-lg font-semibold mt-4 mb-1.5 text-[#101613] dark:text-[#F1F5F2]">
+              <h1 className="font-display text-lg font-semibold mt-4 mb-1.5 text-[#0A101A] dark:text-white">
                 {children}
               </h1>
             );
           },
           h2({ children }) {
             return (
-              <h2 className="font-display text-base font-semibold mt-3.5 mb-1 text-[#101613] dark:text-[#F1F5F2]">
+              <h2 className="font-display text-base font-semibold mt-3.5 mb-1 text-[#0A101A] dark:text-white">
                 {children}
               </h2>
             );
           },
           h3({ children }) {
             return (
-              <h3 className="font-display text-[15px] font-semibold mt-3 mb-1 text-[#101613] dark:text-[#F1F5F2]">
+              <h3 className="font-display text-[15px] font-semibold mt-3 mb-1 text-[#0A101A] dark:text-white">
                 {children}
               </h3>
             );
@@ -100,7 +100,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           strong({ children }) {
             return (
-              <strong className="font-semibold text-[#0E1511] dark:text-white">
+              <strong className="font-semibold text-[#080D16] dark:text-white">
                 {children}
               </strong>
             );
@@ -110,7 +110,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           blockquote({ children }) {
             return (
-              <blockquote className="my-2.5 rounded-xl bg-[#F1F5F2] dark:bg-[#232925] px-4 py-2.5 text-[#38443D] dark:text-[#BCC7C0]">
+              <blockquote className="my-2.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] px-4 py-2.5 text-[#3B4A5F] dark:text-[#BECBDB]">
                 {children}
               </blockquote>
             );
@@ -121,7 +121,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[#1B5E4B] dark:text-[#7BD9B3] underline underline-offset-2 hover:opacity-80"
+                className="text-[#007AFF] dark:text-[#4EA8FF] underline underline-offset-2 hover:opacity-80"
               >
                 {children}
               </a>
@@ -129,7 +129,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           table({ children }) {
             return (
-              <div className="my-3 overflow-x-auto rounded-xl border border-[#D4DDD6] dark:border-[#2E3631]">
+              <div className="my-3 overflow-x-auto rounded-xl border border-black/10 dark:border-white/12">
                 <table className="w-full text-left text-sm border-collapse">
                   {children}
                 </table>
@@ -138,14 +138,14 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
           },
           th({ children }) {
             return (
-              <th className="px-3 py-2 font-medium bg-[#EFF3EF] dark:bg-[#232925] border-b border-[#D4DDD6] dark:border-[#2E3631]">
+              <th className="px-3 py-2 font-medium bg-black/[0.04] dark:bg-white/[0.06] border-b border-black/10 dark:border-white/12">
                 {children}
               </th>
             );
           },
           td({ children }) {
             return (
-              <td className="px-3 py-2 border-b border-[#E6ECE7] dark:border-[#262D28] tabular-nums">
+              <td className="px-3 py-2 border-b border-black/6 dark:border-white/8 tabular-nums">
                 {children}
               </td>
             );
@@ -164,7 +164,7 @@ export const MarkdownRenderer = React.memo(function MarkdownRenderer({
 
             return (
               <code
-                className="px-1.5 py-0.5 rounded-md bg-[#E8EFEA] dark:bg-[#262D29] text-[#114234] dark:text-[#9CE5C6] font-mono text-[13px]"
+                className="px-1.5 py-0.5 rounded-md bg-[#007AFF]/10 dark:bg-[#38A0FF]/18 text-[#0055B3] dark:text-[#8EC8FF] font-mono text-[13px]"
                 {...props}
               >
                 {children}
