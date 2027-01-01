@@ -255,6 +255,8 @@ export default function App() {
           onOpenAttachmentSheet={() => setAttachmentSheetOpen(true)}
           isListening={vm.isListening}
           onToggleVoice={vm.toggleVoiceInput}
+          replyMode={vm.replyMode}
+          onReplyModeChange={vm.setReplyMode}
           isStreaming={vm.isStreaming}
           onStopGenerating={vm.stopGenerating}
           onSend={() => {

@@ -12,11 +12,13 @@ import {
   loadLocalMessages,
   loadLocalSettings,
   loadLocalThreads,
+  loadReplyMode,
   renameFirestoreChat,
   saveFirestoreSettings,
   saveLocalMessages,
   saveLocalSettings,
   saveLocalThreads,
+  saveReplyMode,
   subscribeToChatMessages,
   subscribeToUserChats,
   touchFirestoreChat,
@@ -39,6 +41,7 @@ import {
   type ChatMessage,
   type ChatThread,
   type PendingAttachment,
+  type ReplyMode,
   type SnackbarNotice,
   type UserSettings,
 } from '../types/chat';
@@ -75,6 +78,7 @@ export function useChatViewModel() {
 
   const [settings, setSettings] = useState<UserSettings>(() => loadLocalSettings());
   const [isDark, setIsDark] = useState(false);
+  const [replyMode, setReplyModeState] = useState<ReplyMode>(() => loadReplyMode());
 
   const [snackbar, setSnackbar] = useState<SnackbarNotice | null>(null);
 
@@ -83,6 +87,7 @@ export function useChatViewModel() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const snackbarTimerRef = useRef<number | null>(null);
   const settingsRef = useRef<UserSettings>(settings);
+  const replyModeRef = useRef<ReplyMode>(replyMode);
   const messagesRef = useRef<ChatMessage[]>(messages);
   const threadsRef = useRef<ChatThread[]>(threads);
 
@@ -463,6 +468,12 @@ export function useChatViewModel() {
     [uid, showSnackbar]
   );
 
+  const setReplyMode = useCallback((mode: ReplyMode) => {
+    replyModeRef.current = mode;
+    setReplyModeState(mode);
+    saveReplyMode(mode);
+  }, []);
+
   const clearAllHistory = useCallback(async () => {
     ttsManager.stop();
     stopGenerating();
@@ -550,6 +561,7 @@ export function useChatViewModel() {
           body: JSON.stringify({
             messages: payloadMessages,
             systemInstruction: settingsRef.current.systemInstruction,
+            mode: replyModeRef.current,
           }),
           signal: controller.signal,
         });
@@ -935,6 +947,8 @@ export function useChatViewModel() {
     // Settings & Theme
     settings,
     isDark,
+    replyMode,
+    setReplyMode,
     updateSettings,
     clearAllHistory,
 

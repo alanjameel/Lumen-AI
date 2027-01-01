@@ -21,6 +21,7 @@ import {
   type AttachmentMeta,
   type ChatMessage,
   type ChatThread,
+  type ReplyMode,
   type ThemeMode,
   type UserSettings,
 } from '../types/chat';
@@ -28,6 +29,8 @@ import {
 const LOCAL_THREADS_KEY = 'lumen_local_threads_v1';
 const LOCAL_MESSAGES_PREFIX = 'lumen_local_messages_v1_';
 const LOCAL_SETTINGS_KEY = 'lumen_local_settings_v1';
+
+const LOCAL_REPLY_MODE_KEY = 'lumen_reply_mode_v1';
 
 const SAFE_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
@@ -154,6 +157,23 @@ export function loadLocalSettings(): UserSettings {
 export function saveLocalSettings(settings: UserSettings): void {
   try {
     localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(sanitizeSettings(settings)));
+  } catch {
+    // Ignore
+  }
+}
+
+// Kept on this device only
+export function loadReplyMode(): ReplyMode {
+  try {
+    return localStorage.getItem(LOCAL_REPLY_MODE_KEY) === 'smart' ? 'smart' : 'fast';
+  } catch {
+    return 'fast';
+  }
+}
+
+export function saveReplyMode(mode: ReplyMode): void {
+  try {
+    localStorage.setItem(LOCAL_REPLY_MODE_KEY, mode);
   } catch {
     // Ignore
   }

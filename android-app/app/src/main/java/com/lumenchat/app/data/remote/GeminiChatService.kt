@@ -13,6 +13,7 @@ import com.lumenchat.app.data.model.AttachmentType
 import com.lumenchat.app.data.model.ChatMessage
 import com.lumenchat.app.data.model.MessageRole
 import com.lumenchat.app.data.model.PendingAttachment
+import com.lumenchat.app.data.model.ReplyMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -38,7 +39,8 @@ class GeminiChatService {
         currentText: String,
         currentAttachments: List<PendingAttachment>,
         systemInstruction: String,
-        serverUrl: String = ""
+        serverUrl: String = "",
+        replyMode: ReplyMode = ReplyMode.FAST
     ): Flow<String> {
         val cleanedUrl = serverUrl.trim().trimEnd('/').ifEmpty { BuildConfig.DEFAULT_SERVER_URL }
         if (cleanedUrl.isNotEmpty()) {
@@ -47,7 +49,8 @@ class GeminiChatService {
                 history = history,
                 currentText = currentText,
                 currentAttachments = currentAttachments,
-                systemInstruction = systemInstruction
+                systemInstruction = systemInstruction,
+                replyMode = replyMode
             )
         }
 
@@ -71,7 +74,8 @@ class GeminiChatService {
         history: List<ChatMessage>,
         currentText: String,
         currentAttachments: List<PendingAttachment>,
-        systemInstruction: String
+        systemInstruction: String,
+        replyMode: ReplyMode
     ): Flow<String> = flow {
         val normalizedBase = if (baseUrl.startsWith("https://", ignoreCase = true)) {
             baseUrl
@@ -84,7 +88,8 @@ class GeminiChatService {
             history = history,
             currentText = currentText,
             currentAttachments = currentAttachments,
-            systemInstruction = systemInstruction
+            systemInstruction = systemInstruction,
+            replyMode = replyMode
         )
 
         val conn = (endpoint.openConnection() as HttpURLConnection).apply {
@@ -156,7 +161,8 @@ class GeminiChatService {
         history: List<ChatMessage>,
         currentText: String,
         currentAttachments: List<PendingAttachment>,
-        systemInstruction: String
+        systemInstruction: String,
+        replyMode: ReplyMode
     ): JSONObject {
         val messagesArray = JSONArray()
 
@@ -225,6 +231,7 @@ class GeminiChatService {
         return JSONObject().apply {
             put("messages", messagesArray)
             put("systemInstruction", systemInstruction.ifBlank { DEFAULT_PROMPT })
+            put("mode", replyMode.apiValue)
         }
     }
 

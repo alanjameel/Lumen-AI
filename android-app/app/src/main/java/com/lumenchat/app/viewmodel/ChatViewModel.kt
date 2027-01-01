@@ -14,6 +14,7 @@ import com.lumenchat.app.data.model.ChatMessage
 import com.lumenchat.app.data.model.ChatThread
 import com.lumenchat.app.data.model.MessageRole
 import com.lumenchat.app.data.model.PendingAttachment
+import com.lumenchat.app.data.model.ReplyMode
 import com.lumenchat.app.data.model.ThemeMode
 import com.lumenchat.app.data.remote.GeminiChatService
 import com.lumenchat.app.data.repository.ChatRepository
@@ -479,6 +480,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         updateThemeMode(next)
     }
 
+    fun updateReplyMode(mode: ReplyMode) {
+        viewModelScope.launch {
+            settingsStore.updateReplyMode(mode)
+        }
+    }
+
     fun updateServerUrl(url: String) {
         val cleaned = url.trim().trimEnd('/')
         val previous = _uiState.value.settings.serverUrl
@@ -630,7 +637,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 currentText = currentUserPrompt,
                 currentAttachments = currentAttachments,
                 systemInstruction = currentSettings.systemInstruction,
-                serverUrl = currentSettings.serverUrl
+                serverUrl = currentSettings.serverUrl,
+                replyMode = currentSettings.replyMode
             ).collect { delta ->
                 accumulated.append(delta)
                 val updated = initialOverlay.copy(content = accumulated.toString())

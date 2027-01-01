@@ -5,11 +5,18 @@ import {
   Mic,
   MicOff,
   Plus,
+  Sparkles,
   Square,
   X,
+  Zap,
 } from 'lucide-react';
-import type { PendingAttachment } from '../types/chat';
+import type { PendingAttachment, ReplyMode } from '../types/chat';
 import { formatFileSize } from '../services/mediaUtils';
+
+const REPLY_MODE_OPTIONS: { id: ReplyMode; label: string; hint: string; icon: typeof Zap }[] = [
+  { id: 'fast', label: 'Fast', hint: 'Quick replies for everyday chat', icon: Zap },
+  { id: 'smart', label: 'Smart', hint: 'Better answers for hard questions', icon: Sparkles },
+];
 
 interface ChatComposerProps {
   draftText: string;
@@ -19,6 +26,8 @@ interface ChatComposerProps {
   onOpenAttachmentSheet: () => void;
   isListening: boolean;
   onToggleVoice: () => void;
+  replyMode: ReplyMode;
+  onReplyModeChange: (mode: ReplyMode) => void;
   isStreaming: boolean;
   onStopGenerating: () => void;
   onSend: () => void;
@@ -32,6 +41,8 @@ export function ChatComposer({
   onOpenAttachmentSheet,
   isListening,
   onToggleVoice,
+  replyMode,
+  onReplyModeChange,
   isStreaming,
   onStopGenerating,
   onSend,
@@ -162,6 +173,32 @@ export function ChatComposer({
             )}
           </div>
         )}
+
+        {/* Fast / Smart reply mode */}
+        <div className="flex">
+          <div className="inline-flex p-1 rounded-full ios-glass-strong" role="group" aria-label="Reply mode">
+            {REPLY_MODE_OPTIONS.map(({ id, label, hint, icon: Icon }) => {
+              const selected = replyMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onReplyModeChange(id)}
+                  aria-pressed={selected}
+                  title={hint}
+                  className={`min-h-[36px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-xs font-semibold transition-colors ${
+                    selected
+                      ? 'bg-[#0068D9] text-white dark:bg-[#38A0FF] dark:text-[#001D3D]'
+                      : 'text-[#445368] dark:text-[#BAC8DC] hover:bg-black/5 dark:hover:bg-white/10'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Floating iOS Frosted Glass Input Capsule */}
         <div className="flex items-end gap-1.5 p-1.5 rounded-[28px] ios-glass-strong focus-within:ring-2 focus-within:ring-[#007AFF]/35 dark:focus-within:ring-[#4EA8FF]/40 transition-all">

@@ -36,6 +36,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,6 +50,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.AddComment
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
@@ -99,6 +102,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,6 +120,7 @@ import com.lumenchat.app.data.model.AttachmentMeta
 import com.lumenchat.app.data.model.AttachmentType
 import com.lumenchat.app.data.model.ChatThread
 import com.lumenchat.app.data.model.PendingAttachment
+import com.lumenchat.app.data.model.ReplyMode
 import com.lumenchat.app.ui.components.MessageBubble
 import com.lumenchat.app.ui.components.SettingsSheet
 import com.lumenchat.app.ui.components.UpdateDialog
@@ -717,6 +722,12 @@ fun ChatScreen(
                         )
                     }
 
+                    // Fast / Smart reply mode
+                    ReplyModeSwitch(
+                        selected = uiState.settings.replyMode,
+                        onSelect = { viewModel.updateReplyMode(it) }
+                    )
+
                     // Bottom Frosted Glass Composer Capsule
                     BottomComposerBar(
                         draft = uiState.draftText,
@@ -1119,6 +1130,67 @@ private fun AttachmentPreviewRow(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReplyModeSwitch(
+    selected: ReplyMode,
+    onSelect: (ReplyMode) -> Unit
+) {
+    val glass = LocalGlassPalette.current
+    val options = listOf(
+        Triple(ReplyMode.FAST, "Fast", Icons.Outlined.Bolt),
+        Triple(ReplyMode.SMART, "Smart", Icons.Outlined.AutoAwesome)
+    )
+
+    GlassContainer(
+        shape = RoundedCornerShape(22.dp),
+        fillColor = glass.glassFillStrong,
+        modifier = Modifier.padding(start = 12.dp, top = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(4.dp)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            options.forEach { (mode, label, icon) ->
+                val isSelected = mode == selected
+                val contentColor = if (isSelected) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+                        )
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = { onSelect(mode) }
+                        )
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = contentColor
+                    )
                 }
             }
         }

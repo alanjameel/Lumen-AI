@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.lumenchat.app.data.model.AppSettings
+import com.lumenchat.app.data.model.ReplyMode
 import com.lumenchat.app.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,6 +22,7 @@ class SettingsDataStore(private val context: Context) {
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SERVER_URL = stringPreferencesKey("server_url")
+        val REPLY_MODE = stringPreferencesKey("reply_mode")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -32,7 +34,9 @@ class SettingsDataStore(private val context: Context) {
             autoReadResponses = prefs[Keys.AUTO_READ_RESPONSES] ?: false,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.75f, 1.5f),
             themeMode = parsedTheme,
-            serverUrl = prefs[Keys.SERVER_URL].orEmpty()
+            serverUrl = prefs[Keys.SERVER_URL].orEmpty(),
+            replyMode = ReplyMode.entries.firstOrNull { it.name == prefs[Keys.REPLY_MODE] }
+                ?: ReplyMode.FAST
         )
     }
 
@@ -57,6 +61,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun updateThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun updateReplyMode(mode: ReplyMode) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.REPLY_MODE] = mode.name
         }
     }
 

@@ -34,6 +34,9 @@ export interface ChatThread {
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+/** fast = quick everyday chat, smart = stronger model for hard questions */
+export type ReplyMode = 'fast' | 'smart';
+
 export interface UserSettings {
   systemInstruction: string;
   autoReadResponses: boolean;

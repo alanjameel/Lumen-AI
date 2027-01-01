@@ -87,7 +87,14 @@ interface IncomingMessage {
 interface ChatStreamBody {
   messages: IncomingMessage[];
   systemInstruction?: string;
+  mode?: 'fast' | 'smart';
 }
+
+// Fast: quick everyday chat. Smart: stronger model for hard questions.
+const REPLY_MODES = {
+  fast: { model: 'gemini-3.5-flash-lite', thinking_level: 'minimal' },
+  smart: { model: 'gemini-4-hydrogen', thinking_level: 'low' },
+} as const;
 
 type InteractionContentBlock =
   | { type: 'text'; text: string }
@@ -328,7 +335,7 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', model: 'gemini-4-hydrogen' });
+    res.json({ status: 'ok', models: REPLY_MODES });
   });
 
   app.get('/api/android-project.zip', (_req: Request, res: Response) => {
@@ -376,6 +383,9 @@ async function startServer() {
         ? body.systemInstruction.trim().slice(0, 4000)
         : 'You are Lumen, a helpful, concise, and clear AI assistant. Format responses with clean Markdown when useful, use code blocks with language tags for code, and answer questions about attached images and PDF documents thoroughly.';
 
+    // Older app versions send no mode and keep the smart model
+    const replyMode = REPLY_MODES[body.mode === 'fast' ? 'fast' : 'smart'];
+
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
@@ -417,11 +427,11 @@ async function startServer() {
       restartIdleTimer();
       const pendingStream = ai.interactions.create(
         {
-          model: 'gemini-4-hydrogen',
+          model: replyMode.model,
           input: interactionInput as never,
           system_instruction: systemInstruction,
-          // The default is "high", which makes even simple replies slow
-          generation_config: { thinking_level: 'low' },
+          // Without this, the smart model thinks at "high", which makes simple replies slow
+          generation_config: { thinking_level: replyMode.thinking_level },
           stream: true,
           store: false,
         },
