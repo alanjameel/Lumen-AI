@@ -814,6 +814,7 @@ fun ChatScreen(
             onOpenUpdateDialog = { viewModel.openUpdateDialog() },
             onThemeModeChanged = { viewModel.updateThemeMode(it) },
             onDismiss = { showSettingsSheet = false },
+            onSaveServerUrl = { viewModel.updateServerUrl(it) },
             onSaveSystemInstruction = { viewModel.updateSystemInstruction(it) },
             onToggleAutoRead = { viewModel.updateAutoRead(it) },
             onSpeechRateChanged = { viewModel.updateSpeechRate(it) },

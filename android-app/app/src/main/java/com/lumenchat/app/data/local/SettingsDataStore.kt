@@ -20,6 +20,7 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_READ_RESPONSES = booleanPreferencesKey("auto_read_responses")
         val SPEECH_RATE = floatPreferencesKey("speech_rate")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val SERVER_URL = stringPreferencesKey("server_url")
     }
 
     val settingsFlow: Flow<AppSettings> = context.settingsDataStore.data.map { prefs ->
@@ -30,7 +31,8 @@ class SettingsDataStore(private val context: Context) {
                 ?: AppSettings.DEFAULT_SYSTEM_INSTRUCTION,
             autoReadResponses = prefs[Keys.AUTO_READ_RESPONSES] ?: false,
             speechRate = (prefs[Keys.SPEECH_RATE] ?: 1.0f).coerceIn(0.75f, 1.5f),
-            themeMode = parsedTheme
+            themeMode = parsedTheme,
+            serverUrl = prefs[Keys.SERVER_URL].orEmpty()
         )
     }
 
@@ -55,6 +57,12 @@ class SettingsDataStore(private val context: Context) {
     suspend fun updateThemeMode(mode: ThemeMode) {
         context.settingsDataStore.edit { prefs ->
             prefs[Keys.THEME_MODE] = mode.name
+        }
+    }
+
+    suspend fun updateServerUrl(url: String) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[Keys.SERVER_URL] = url.trim().trimEnd('/').take(300)
         }
     }
 }

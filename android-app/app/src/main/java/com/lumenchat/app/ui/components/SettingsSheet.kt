@@ -60,12 +60,16 @@ fun SettingsSheet(
     onOpenUpdateDialog: () -> Unit,
     onThemeModeChanged: (ThemeMode) -> Unit,
     onDismiss: () -> Unit,
+    onSaveServerUrl: (String) -> Unit,
     onSaveSystemInstruction: (String) -> Unit,
     onToggleAutoRead: (Boolean) -> Unit,
     onSpeechRateChanged: (Float) -> Unit,
     onClearAllHistory: () -> Unit
 ) {
     val glass = LocalGlassPalette.current
+    var serverUrlDraft by remember {
+        mutableStateOf(settings.serverUrl)
+    }
     var instructionDraft by remember(settings.systemInstruction) {
         mutableStateOf(settings.systemInstruction)
     }
@@ -73,6 +77,7 @@ fun SettingsSheet(
 
     ModalBottomSheet(
         onDismissRequest = {
+            onSaveServerUrl(serverUrlDraft)
             onSaveSystemInstruction(instructionDraft)
             onDismiss()
         },
@@ -151,6 +156,38 @@ fun SettingsSheet(
                         }
                     }
                 }
+            }
+
+            HorizontalDivider(color = glass.glassBorderEnd)
+
+            // AI Server URL (Published Lumen Chat Backend)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "AI Server URL",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    TextButton(onClick = { onSaveServerUrl(serverUrlDraft) }) {
+                        Text("Save")
+                    }
+                }
+                Text(
+                    text = "Paste your published Lumen Chat web link so AI chat works immediately (no Firebase setup needed).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = serverUrlDraft,
+                    onValueChange = { serverUrlDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = RoundedCornerShape(18.dp),
+                    placeholder = { Text("https://your-lumen-app.run.app") }
+                )
             }
 
             HorizontalDivider(color = glass.glassBorderEnd)

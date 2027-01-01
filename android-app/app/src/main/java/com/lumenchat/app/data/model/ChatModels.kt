@@ -63,7 +63,8 @@ data class AppSettings(
     val systemInstruction: String = DEFAULT_SYSTEM_INSTRUCTION,
     val autoReadResponses: Boolean = false,
     val speechRate: Float = 1.0f,
-    val themeMode: ThemeMode = ThemeMode.SYSTEM
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val serverUrl: String = ""
 ) {
     companion object {
         const val DEFAULT_SYSTEM_INSTRUCTION =

@@ -479,6 +479,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         updateThemeMode(next)
     }
 
+    fun updateServerUrl(url: String) {
+        val cleaned = url.trim().trimEnd('/')
+        val previous = _uiState.value.settings.serverUrl
+        viewModelScope.launch {
+            settingsStore.updateServerUrl(cleaned)
+            if (cleaned != previous && cleaned.isNotEmpty()) {
+                emitSnackbar("AI Server URL saved")
+            }
+        }
+    }
+
     fun stopGenerating() {
         activeStreamingJob?.cancel()
         activeStreamingJob = null
@@ -613,12 +624,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         try {
-            val systemInstruction = _uiState.value.settings.systemInstruction
+            val currentSettings = _uiState.value.settings
             geminiService.streamResponse(
                 history = historyBeforeCurrentTurn,
                 currentText = currentUserPrompt,
                 currentAttachments = currentAttachments,
-                systemInstruction = systemInstruction
+                systemInstruction = currentSettings.systemInstruction,
+                serverUrl = currentSettings.serverUrl
             ).collect { delta ->
                 accumulated.append(delta)
                 val updated = initialOverlay.copy(content = accumulated.toString())
