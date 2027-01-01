@@ -101,6 +101,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     // Keeps recent binary attachments in memory for instant Retry on failed turns
     private val retryAttachmentsCache = mutableMapOf<String, List<PendingAttachment>>()
     private var activeStreamingJob: Job? = null
+    private var lastSilentUpdateCheckMs: Long = 0L
 
     init {
         viewModelScope.launch {
@@ -145,12 +146,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         checkForUpdates(silent = true)
     }
 
+    fun checkForUpdatesOnResume() {
+        val current = _uiState.value.update.status
+        if (current == UpdateStatus.CHECKING ||
+            current == UpdateStatus.DOWNLOADING ||
+            current == UpdateStatus.READY_TO_INSTALL
+        ) {
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastSilentUpdateCheckMs < 45_000L) {
+            return
+        }
+        checkForUpdates(silent = true)
+    }
+
     fun checkForUpdates(silent: Boolean = false) {
         if (_uiState.value.update.status == UpdateStatus.CHECKING ||
             _uiState.value.update.status == UpdateStatus.DOWNLOADING
         ) {
             return
         }
+        lastSilentUpdateCheckMs = System.currentTimeMillis()
 
         _uiState.update { state ->
             state.copy(

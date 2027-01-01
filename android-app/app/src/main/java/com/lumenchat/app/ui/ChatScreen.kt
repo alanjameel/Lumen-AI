@@ -163,6 +163,8 @@ fun ChatScreen(
                 ) {
                     waitingForInstallPermission = false
                     viewModel.installDownloadedUpdate()
+                } else {
+                    viewModel.checkForUpdatesOnResume()
                 }
             }
         }
@@ -429,6 +431,39 @@ fun ChatScreen(
                         onClick = { viewModel.toggleDayNight(glass.isDark) }
                     )
 
+                    val hasPendingUpdate = uiState.update.availableRelease != null &&
+                        (uiState.update.status == UpdateStatus.AVAILABLE ||
+                            uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+
+                    NavigationDrawerItem(
+                        label = {
+                            Text(
+                                text = when {
+                                    uiState.update.status == UpdateStatus.CHECKING -> "Checking updates…"
+                                    hasPendingUpdate -> "Update ${uiState.update.availableRelease?.tagName ?: ""}"
+                                    else -> "Check for Updates"
+                                }
+                            )
+                        },
+                        selected = hasPendingUpdate,
+                        colors = drawerItemColors,
+                        shape = RoundedCornerShape(16.dp),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Outlined.SystemUpdate,
+                                contentDescription = null
+                            )
+                        },
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            if (hasPendingUpdate) {
+                                viewModel.openUpdateDialog()
+                            } else {
+                                viewModel.checkForUpdates(silent = false)
+                            }
+                        }
+                    )
+
                     NavigationDrawerItem(
                         label = { Text("Settings") },
                         selected = false,
@@ -491,6 +526,22 @@ fun ChatScreen(
                                         .weight(1f)
                                         .padding(horizontal = 6.dp)
                                 )
+
+                                if (uiState.update.availableRelease != null &&
+                                    (uiState.update.status == UpdateStatus.AVAILABLE ||
+                                        uiState.update.status == UpdateStatus.READY_TO_INSTALL)
+                                ) {
+                                    IconButton(
+                                        onClick = { viewModel.openUpdateDialog() },
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.SystemUpdate,
+                                            contentDescription = "Install app update",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
 
                                 IconButton(
                                     onClick = { viewModel.toggleDayNight(glass.isDark) },
