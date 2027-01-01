@@ -5,13 +5,15 @@ import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.appCheck
 import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
+import com.lumenchat.app.data.remote.CloudApp
 
 class LumenChatApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         val initialized = FirebaseApp.initializeApp(this)
         if (initialized == null && FirebaseApp.getApps(this).isEmpty()) {
-            // google-services.json not bundled yet; app runs in local UI preview mode
+            // Normal builds: use the same Firebase project as the website
+            CloudApp.initialize(this)
             return
         }
 

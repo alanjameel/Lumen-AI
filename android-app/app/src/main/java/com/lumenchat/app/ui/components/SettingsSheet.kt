@@ -57,6 +57,7 @@ import java.util.Locale
 @Composable
 fun SettingsSheet(
     settings: AppSettings,
+    isSignedIn: Boolean,
     updateState: UpdateUiState,
     onCheckForUpdates: () -> Unit,
     onOpenUpdateDialog: () -> Unit,
@@ -398,7 +399,15 @@ fun SettingsSheet(
         AlertDialog(
             onDismissRequest = { showClearConfirm = false },
             title = { Text("Clear all chat history?") },
-            text = { Text("All saved conversations and messages will be permanently removed.") },
+            text = {
+                Text(
+                    if (isSignedIn) {
+                        "All conversations will be permanently removed from your account, on this phone and on the website."
+                    } else {
+                        "All saved conversations and messages will be permanently removed."
+                    }
+                )
+            },
             confirmButton = {
                 TextButton(
                     onClick = {
