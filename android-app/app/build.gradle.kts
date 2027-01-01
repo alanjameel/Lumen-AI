@@ -40,8 +40,7 @@ android {
             "FIREBASE_PROJECT_ID" to "projectId",
             "FIREBASE_APP_ID" to "appId",
             "FIREBASE_API_KEY" to "apiKey",
-            "FIRESTORE_DATABASE_ID" to "firestoreDatabaseId",
-            "GOOGLE_CLIENT_ID" to "oAuthClientId"
+            "FIRESTORE_DATABASE_ID" to "firestoreDatabaseId"
         ).forEach { (field, key) ->
             val value = (firebaseConfig[key] as? String).orEmpty()
             require(Regex("[A-Za-z0-9_.:-]*").matches(value)) { "Unexpected $key in firebase-applet-config.json" }
@@ -123,11 +122,6 @@ dependencies {
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
-
-    // Google sign-in
-    implementation("androidx.credentials:credentials:1.5.0")
-    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 
     // Room Local Persistence (Offline-first chat history)
     val roomVersion = "2.7.0"

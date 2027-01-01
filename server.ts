@@ -349,7 +349,7 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', models: REPLY_MODES, smartBackup: true, lastSmartProblem });
+    res.json({ status: 'ok', models: REPLY_MODES, smartBackup: true, appSignIn: true, lastSmartProblem });
   });
 
   app.get('/api/android-project.zip', (_req: Request, res: Response) => {

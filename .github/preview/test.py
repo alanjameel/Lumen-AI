@@ -61,53 +61,36 @@ def webchat(u,cid,title,texts):
         webmsg(u,cid,i,t)
 def webmsg(u,cid,i,t):
     req('PATCH',f'/users/{u}/chats/{cid}/messages/m{i}',{'fields':{'ownerId':{'stringValue':u},'chatId':{'stringValue':cid},'role':{'stringValue':'assistant' if i%2 else 'user'},'content':{'stringValue':t},'attachments':{'arrayValue':{}},'isError':{'booleanValue':False},'createdAt':{'timestampValue':time.strftime(f'%Y-%m-%dT%H:%M:%S.{i:03d}Z',time.gmtime())}}})
+def web():
+    for _ in range(3):
+        for b in ('Accept & continue','Use without an account','No thanks','Got it','No, thanks'):
+            p=see(b,0)
+            if p: sh(f'shell input tap {p[0]} {p[1]}'); time.sleep(2)
+def google(n):
+    time.sleep(6); web(); ok('sign-in page opened',see('Sign in to the Lumen AI app',30)); shot(n+'-page'); tap('Continue with Google',20); time.sleep(5); shot(n+'-popup')
+    if see('Add new account*',15): tap('Add new account*')
+    tap('Auto-generate user information*',20); time.sleep(1); shot(n+'-account'); sh('shell input keyevent 4') if 'mInputShown=true' in sh('shell dumpsys input_method') else None
+    tap('Sign in with Google.com',20) ; ok('google finished',see('Almost done',30)); shot(n+'-done')
 def main():
-    ok('rules block strangers',req('PATCH','/users/x/chats/y',{'fields':{}},auth=False).get('status')==403)
-    time.sleep(20); sh('shell settings put global hide_error_dialogs 1'); sh('shell cmd uimode night yes'); sh('shell settings put global lumen_user ali')
-    say(sh('install -r old.apk')); start(); ask('say apple'); ask('say banana')
-    menu(); ok('old app has chats',see('say apple') and see('say banana'))
-    say(sh('install -r new.apk')); start(); menu()
-    ok('chats survive the update',see('say apple') and see('say banana')); shot('01-guest-menu')
-    tap('say apple'); ok('messages survive the update',see('Read aloud')); shot('02-old-chat'); menu()
-    ok('nothing in cloud as guest',not users())
-    tap('Sign in with Google'); shot('03a-message'); ok('message shown',see('Signed in.*')); menu(); ok('signed in name shown',see('Test ali',20)); shot('03-signed-in')
-    u=until(users); u=next(iter(u),None); say('uid',bool(u))
-    until(lambda: byTitle(u,'say apple') and byTitle(u,'say banana') and len(msgs(u,byTitle(u,'say banana')))>=2)
-    a=byTitle(u,'say apple'); m=msgs(u,a); ok('old chats uploaded in order',[x['role'] for x in m]==['user','assistant'] and m[0]['content']=='say apple',str(m)[:600])
-    cs=docs(f'/users/{u}/chats'); ok('chat order kept',cs[a]['updatedAt']<cs[byTitle(u,'say banana')]['updatedAt'])
-    close(); ok('open chat stayed open',see('Read aloud'))
-    menu(); ask('say cherry'); c=until(lambda: byTitle(u,'say cherry')); m=until(lambda: (lambda z:z if len(z)>1 else None)(msgs(u,c))) or []
-    ok('new chat saved',[x['role'] for x in m]==['user','assistant'] and docs(f'/users/{u}/chats')[c]['messageCount']=='2',str(m)[:600])
-    webchat(u,'web1','From website',['hello from web','web answer'])
-    menu(); ok('website chat appears',see('From website')); tap('From website'); ok('website messages appear',see('hello from web') and see('web answer')); shot('04-web-chat')
-    webmsg(u,'web1',2,'second web question'); ok('live update',see('second web question'))
-    tap('Ask Lumen AI'); sh("shell input text 'say%sdate'"); time.sleep(1); tap('Send message'); ok('reply into website chat',until(lambda: len(msgs(u,'web1'))==5,45),str(len(msgs(u,'web1')))); sh('shell input keyevent 4') if 'mInputShown=true' in sh('shell dumpsys input_method') else None
-    for d in docs(f'/users/{u}/chats/web1/messages'): req('DELETE',f'/users/{u}/chats/web1/messages/{d}')
-    req('DELETE',f'/users/{u}/chats/web1'); ok('deleted on website closes it',see('How can I help you?',20)); menu(); ok('and leaves the menu',gone('From website')); 
-    # offline
-    sh('shell cmd connectivity airplane-mode enable'); time.sleep(3); ask('say elder'); shot('05-offline'); ok('offline not in cloud yet',not byTitle(u,'say elder'))
-    start(); menu(); ok('offline chat survives restart',see('say elder'))
-    sh('shell cmd connectivity airplane-mode disable'); e=until(lambda: byTitle(u,'say elder'),90); ok('offline chat uploaded later',e and until(lambda: len(msgs(u,e))==2,20))
-    close(); menu() if not see('say cherry',3) else None
-    # delete while app closed
-    sh(f'shell am force-stop {P}'); req('DELETE',f'/users/{u}/chats/{e}'); start(); menu(); ok('deleted while closed',see('say cherry') and gone('say elder',20))
-    # delete on phone
-    p=see('say banana'); b=byTitle(u,'say banana'); y=p[1]; d=min((n for n in nodes() if n[0]=='Delete chat'),key=lambda n:abs(n[2]-y)); sh(f'shell input tap {d[1]} {d[2]}'); time.sleep(1.5); shot('06-delete'); tap('Delete'); 
-    ok('deleted on phone is gone from cloud',until(lambda: not byTitle(u,'say banana') and not docs(f'/users/{u}/chats/{b}/messages'))); ok('and gone in menu',gone('say banana'))
-    tap('Test ali'); shot('07-account'); tap('Sign out'); menu(); ok('signed out',see('Sign in with Google')); ok('chats leave the phone',gone('say cherry')); shot('08-signed-out')
-    ok('still in cloud',byTitle(u,'say cherry') and byTitle(u,'say apple'))
-    ask('say fig') ; sh('shell settings put global lumen_user sara'); menu(); tap('Sign in with Google'); time.sleep(4); menu(); ok('second person',see('Test sara',20)); ok('sees only own chats',see('say fig') and not see('say cherry',3))
-    v=until(lambda: next(iter(users()-{u}),None)); ok('guest chat went to second person',v and until(lambda: byTitle(v,'say fig')) and not byTitle(u,'say fig'))
-    tap('Test sara'); tap('Sign out'); menu(); see('Sign in with Google'); sh('shell settings put global lumen_user ali'); tap('Sign in with Google'); time.sleep(4); menu(); ok('first person gets chats back',see('say cherry',20) and see('say apple') and not see('say fig',3))
-    tap('say cherry'); ok('messages come back',see('Read aloud',20)); shot('09-back')
-    start(); menu(); ok('stays signed in',see('Test ali'))
-    close(); menu() if False else None
-    sh('shell cmd uimode night no'); time.sleep(3); menu(); shot('10-light-menu')
-    # clear all
-    tap('Settings'); [sh('shell input swipe 540 1900 540 500 300') for _ in range(3)]; time.sleep(1); tap('Clear all'); shot('11-clear'); n=[x for x in nodes() if x[0]=='Clear all']; sh(f'shell input tap {n[-1][1]} {n[-1][2]}'); ok('clear all empties the cloud',until(lambda: not docs(f'/users/{u}/chats'),30))
+    for p in (3000,9099,8080): sh(f'reverse tcp:{p} tcp:{p}')
+    sh("shell 'echo \"chrome --disable-fre --no-default-browser-check --no-first-run\" > /data/local/tmp/chrome-command-line'"); sh('shell am set-debug-app --persistent com.android.chrome')
+    time.sleep(20); sh('shell settings put global hide_error_dialogs 1'); sh('shell cmd uimode night yes'); say('browser',sh('shell pm list packages | grep -i chrom'))
+    say(sh('install -r new.apk')); start(); ask('say apple',False); time.sleep(4)
+    sh('shell am start -a android.intent.action.VIEW -d "lumenai://sign-in?d=x.y.z"'); ok('link without a started sign-in is refused',see('That sign-in expired*',6))
+    menu(); tap('Sign in with Google'); google('1')
+    tap('Open Lumen AI'); time.sleep(3); shot('1-back'); ok('back in app, signed in',see('Signed in.*',8)); menu(); u=until(users); u=next(iter(u),None); ok('account made',u); ok('no sign-in button',not see('Sign in with Google',2)); shot('2-menu')
+    ok('chat went to account',until(lambda: byTitle(u,'say apple')))
+    ok('app is one window',sh(f'shell dumpsys activity activities | grep -c "Hist.*{P}/.MainActivity"').strip()=='1',sh(f'shell dumpsys activity activities | grep "Hist.*{P}"'))
+    start(); menu(); ok('stays signed in',not see('Sign in with Google',3))
+    n=[x for x in nodes() if '@' in x[0]]; say(n); sh(f'shell input tap {n[0][1]} {n[0][2]}'); tap('Sign out'); menu(); ok('signed out',see('Sign in with Google'))
+    # the phone closes the app while the browser is open
+    tap('Sign in with Google'); time.sleep(6); before=sh(f'shell pidof {P}'); sh(f'shell am kill {P}'); time.sleep(1); say('pid',before.strip(),'->',sh(f'shell pidof {P}').strip())
+    ok('page again',see('Sign in to the Lumen AI app',30)); tap('Continue with Google'); time.sleep(5); shot('3-popup'); p=[x for x in nodes() if '@example.com' in x[0]]; say(p[:2]); sh(f'shell input tap {p[0][1]} {p[0][2]}') if p else None
+    ok('google finished again',see('Almost done',30)); tap('Open Lumen AI'); time.sleep(6); shot('3-back'); menu(); ok('signed in after app was closed',not see('Sign in with Google',3)); ok('chat is back',see('say apple',15)); shot('4-menu')
+    # leaving the browser without signing in
+    n=[x for x in nodes() if '@' in x[0]]; sh(f'shell input tap {n[0][1]} {n[0][2]}'); tap('Sign out'); menu(); tap('Sign in with Google'); time.sleep(6); sh(f'shell am start -W -n {P}/.MainActivity'); time.sleep(2); menu(); ok('can try again after giving up',see('Sign in with Google')); tap('Sign in with Google'); ok('opens again',see('Sign in to the Lumen AI app',30))
     say('crash log:',repr(sh('logcat -d -b crash')[-3000:])); say('warnings:',sh('logcat -d -s CloudChatStore:W ChatRepository:W GoogleAccount:W')[-5000:])
-    # real build, real Google
-    sh('shell settings delete global lumen_user'); sh(f'uninstall {P}'); sh('install -r real.apk'); sh('logcat -c'); start(); menu(); tap('Sign in with Google'); time.sleep(8); shot('12-real-google'); say('real:',[x[0] for x in nodes()][:25],sh('logcat -d -s GoogleAccount:W')[-1500:]); say('real crash',repr(sh('logcat -d -b crash')[-2000:]))
+    sh(f'uninstall {P}'); sh('install -r real.apk'); start(); menu(); tap('Sign in with Google'); ok('old website gives a clear message',see("Sign-in isn't ready yet*",10)); shot('5-real'); say('real crash',repr(sh('logcat -d -b crash')[-2000:]))
 try: main()
 except Exception as e:
     import traceback; say('ERROR',traceback.format_exc()); shot('error'); say(sh('logcat -d -b crash')[-3000:])

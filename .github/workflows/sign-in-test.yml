@@ -15,19 +15,19 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.11.1' }
-      - name: Is Google login on in the real project
+      - name: Is the website allowed to use Google login
         run: |
-          mkdir -p shots
-          K=$(jq -r .apiKey firebase-applet-config.json)
-          curl -s "https://identitytoolkit.googleapis.com/v1/accounts:signInWithIdp?key=$K" -H 'content-type: application/json' -H 'X-Android-Package: com.lumenchat.app' -d '{"postBody":"id_token=bad&providerId=google.com","requestUri":"http://localhost","returnSecureToken":true}' | jq -c '.error|{code,message}' > shots/real-login.txt || true
+          mkdir -p shots; K=$(jq -r .apiKey firebase-applet-config.json)
+          curl -s "https://identitytoolkit.googleapis.com/v1/projects?key=$K" | jq -c '.authorizedDomains' > shots/real-login.txt || true
       - name: Build
         env:
           URL: ${{ secrets.LUMEN_SERVER_URL }}
         run: |
-          b() { (cd "$1/android-app" && gradle assembleDebug -PappVersionCode=$2 -PappVersionName=1.0.999 -PdefaultServerUrl="$URL" --no-daemon 2>&1 | tee -a "$GITHUB_WORKSPACE/shots/build.txt" | grep -E '^e: |FAILED|BUILD' || true); cp "$1/android-app/app/build/outputs/apk/debug/app-debug.apk" $3; }
-          b . 901 real.apk
-          git worktree add ../old origin/main && b ../old 900 old.apk
-          python3 .github/preview/patch.py && b . 902 new.apk
+          b() { (cd android-app && gradle assembleDebug -PappVersionCode=$1 -PappVersionName=1.0.999 -PdefaultServerUrl="$3" --no-daemon 2>&1 | tee -a ../shots/build.txt | grep -E '^e: |FAILED|BUILD' || true); cp android-app/app/build/outputs/apk/debug/app-debug.apk $2; }
+          b 901 real.apk "$URL"
+          python3 .github/preview/patch.py && b 902 new.apk http://localhost:3000
+          npm install --legacy-peer-deps --no-audit --no-fund 2>&1 | tail -2; npx vite build | tail -3
+          PORT=3000 GEMINI_API_KEY=x NODE_ENV=production nohup npx tsx server.ts > shots/server.txt 2>&1 &
       - name: Practice database
         run: |
           npm i -g firebase-tools@14 >/dev/null 2>&1
