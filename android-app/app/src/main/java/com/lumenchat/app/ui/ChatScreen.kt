@@ -5,7 +5,6 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.speech.RecognizerIntent
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -182,7 +181,6 @@ fun ChatScreen(
     var threadToRename by remember { mutableStateOf<ChatThread?>(null) }
     var threadToDelete by remember { mutableStateOf<ChatThread?>(null) }
     var showAccountDialog by remember { mutableStateOf(false) }
-    val activity = LocalActivity.current
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var canInstallPackages by remember { mutableStateOf(AppUpdateManager.canInstallPackages(context)) }
     var waitingForInstallPermission by remember { mutableStateOf(false) }
@@ -482,10 +480,10 @@ fun ChatScreen(
                             onClick = {
                                 if (uiState.account != null) {
                                     showAccountDialog = true
-                                } else if (activity != null) {
+                                } else {
                                     // The result message shows behind an open menu
                                     scope.launch { drawerState.close() }
-                                    viewModel.signInWithGoogle(activity)
+                                    viewModel.signInWithGoogle()
                                 }
                             }
                         )

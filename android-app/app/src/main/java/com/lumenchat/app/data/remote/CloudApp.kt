@@ -10,9 +10,9 @@ import com.lumenchat.app.BuildConfig
 /** The Firebase project shared with the website, so both use the same accounts and chats. */
 object CloudApp {
 
-    /** False in builds made without firebase-applet-config.json: the app then has no sign-in. */
+    /** Signing in needs the Firebase settings and the website; without them there is no button. */
     val isConfigured: Boolean
-        get() = BuildConfig.FIREBASE_PROJECT_ID.isNotEmpty() && BuildConfig.GOOGLE_CLIENT_ID.isNotEmpty()
+        get() = BuildConfig.FIREBASE_PROJECT_ID.isNotEmpty() && BuildConfig.DEFAULT_SERVER_URL.isNotEmpty()
 
     fun initialize(context: Context) {
         if (!isConfigured || FirebaseApp.getApps(context).isNotEmpty()) return

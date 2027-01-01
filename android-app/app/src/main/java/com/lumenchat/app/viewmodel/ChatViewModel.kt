@@ -1,6 +1,5 @@
 package com.lumenchat.app.viewmodel
 
-import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -97,7 +96,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ChatRepository(database.chatDao())
     private val settingsStore = SettingsDataStore(application)
     private val geminiService = GeminiChatService()
-    private val accountService = GoogleAccountService()
+    private val accountService = GoogleAccountService(application)
     private val ttsManager = TtsManager(application)
 
     private val activeChatIdFlow = MutableStateFlow<String?>(null)
@@ -363,16 +362,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _snackbarEvents.tryEmit(message)
     }
 
-    fun signInWithGoogle(activity: Activity) {
+    /** Opens the website's Google sign-in, which comes back through [finishGoogleSignIn]. */
+    fun signInWithGoogle() = runSignIn { accountService.openSignInPage() }
+
+    fun finishGoogleSignIn(link: Uri) = runSignIn { accountService.finishSignIn(link) }
+
+    private fun runSignIn(step: suspend () -> SignInResult) {
         if (_uiState.value.isSigningIn || _uiState.value.account != null) return
         _uiState.update { it.copy(isSigningIn = true) }
         viewModelScope.launch {
             try {
-                when (val result = accountService.signIn(activity)) {
-                    is SignInResult.Success ->
+                when (val result = step()) {
+                    SignInResult.Success ->
                         emitSnackbar("Signed in. Your chats are now saved to your account.")
                     is SignInResult.Failed -> emitSnackbar(result.message)
-                    SignInResult.Cancelled -> Unit
+                    SignInResult.InBrowser -> Unit
                 }
             } finally {
                 _uiState.update { it.copy(isSigningIn = false) }
