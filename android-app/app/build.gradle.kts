@@ -3,7 +3,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
-    id("com.google.gms.google-services")
+}
+
+// Apply google-services plugin automatically when google-services.json is present
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 android {
@@ -68,13 +72,13 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 
     // Firebase BoM: AI Logic (Gemini), App Check, Firestore, Auth
-    val firebaseBom = platform("com.google.firebase:firebase-bom:33.12.0")
+    val firebaseBom = platform("com.google.firebase:firebase-bom:34.7.0")
     implementation(firebaseBom)
     implementation("com.google.firebase:firebase-ai")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
-    implementation("com.google.firebase:firebase-firestore-ktx")
-    implementation("com.google.firebase:firebase-auth-ktx")
+    implementation("com.google.firebase:firebase-firestore")
+    implementation("com.google.firebase:firebase-auth")
 
     // Room Local Persistence (Offline-first chat history)
     val roomVersion = "2.7.0"

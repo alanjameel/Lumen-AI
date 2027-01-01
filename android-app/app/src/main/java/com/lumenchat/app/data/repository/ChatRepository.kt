@@ -1,5 +1,6 @@
 package com.lumenchat.app.data.repository
 
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
@@ -15,13 +16,20 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * Offline-first repository backed by Room with best-effort Cloud Firestore sync
- * when a Firebase user is authenticated.
+ * when Firebase is configured and a user is authenticated.
  */
 class ChatRepository(
-    private val chatDao: ChatDao,
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance(),
-    private val auth: FirebaseAuth = FirebaseAuth.getInstance()
+    private val chatDao: ChatDao
 ) {
+    private val firestoreOrNull: FirebaseFirestore?
+        get() = runCatching {
+            if (FirebaseApp.getApps(FirebaseApp.getInstance().applicationContext).isNotEmpty()) {
+                FirebaseFirestore.getInstance()
+            } else null
+        }.getOrNull()
+
+    private val authOrNull: FirebaseAuth?
+        get() = runCatching { FirebaseAuth.getInstance() }.getOrNull()
     fun observeChats(): Flow<List<ChatThread>> = chatDao.observeChats().map { list ->
         list.map {
             ChatThread(
@@ -78,7 +86,8 @@ class ChatRepository(
     suspend fun renameChat(chatId: String, title: String) {
         val now = System.currentTimeMillis()
         chatDao.renameChat(chatId, title, now)
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             firestore.collection("users").document(uid)
                 .collection("chats").document(chatId)
@@ -110,7 +119,8 @@ class ChatRepository(
 
     suspend fun updateMessage(messageId: String, chatId: String, content: String, isError: Boolean) {
         chatDao.updateMessageContent(messageId, content, isError)
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             firestore.collection("users").document(uid)
                 .collection("chats").document(chatId)
@@ -127,7 +137,8 @@ class ChatRepository(
 
     suspend fun deleteChat(chatId: String) {
         chatDao.deleteChat(chatId)
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             val chatRef = firestore.collection("users").document(uid)
                 .collection("chats").document(chatId)
@@ -141,7 +152,8 @@ class ChatRepository(
 
     suspend fun clearAllChats() {
         chatDao.clearAllChats()
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             val chatsSnap = firestore.collection("users").document(uid)
                 .collection("chats").get().await()
@@ -152,7 +164,8 @@ class ChatRepository(
     }
 
     private suspend fun syncChatToFirestore(thread: ChatThread) {
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             firestore.collection("users").document(uid)
                 .collection("chats").document(thread.id)
@@ -170,7 +183,8 @@ class ChatRepository(
     }
 
     private suspend fun syncMessageToFirestore(message: ChatMessage) {
-        val uid = auth.currentUser?.uid ?: return
+        val firestore = firestoreOrNull ?: return
+        val uid = authOrNull?.currentUser?.uid ?: return
         runCatching {
             val attachmentMaps = message.attachments.take(6).map { att ->
                 mapOf(

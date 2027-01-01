@@ -2,6 +2,7 @@ package com.lumenchat.app.data.remote
 
 import android.graphics.Bitmap
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.GenerativeBackend
@@ -25,6 +26,12 @@ class GeminiChatService {
         currentAttachments: List<PendingAttachment>,
         systemInstruction: String
     ): Flow<String> {
+        runCatching { FirebaseApp.getInstance() }.getOrElse {
+            throw IllegalStateException(
+                "Firebase is not configured yet. Add your Firebase google-services.json as the GOOGLE_SERVICES_JSON secret in GitHub and re-run the Build Android APK action."
+            )
+        }
+
         val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
             modelName = MODEL_NAME,
             systemInstruction = content {

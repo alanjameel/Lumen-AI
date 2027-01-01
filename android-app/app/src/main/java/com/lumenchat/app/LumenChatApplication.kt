@@ -9,7 +9,11 @@ import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderF
 class LumenChatApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        FirebaseApp.initializeApp(this)
+        val initialized = FirebaseApp.initializeApp(this)
+        if (initialized == null && FirebaseApp.getApps(this).isEmpty()) {
+            // google-services.json not bundled yet; app runs in local UI preview mode
+            return
+        }
 
         // Protect Firebase AI Logic & Firestore calls with Firebase App Check
         if (BuildConfig.DEBUG) {
@@ -18,7 +22,8 @@ class LumenChatApplication : Application() {
                     "com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory"
                 )
                 val getInstance = debugFactoryClass.getMethod("getInstance")
-                val factory = getInstance.invoke(null) as com.google.firebase.appcheck.AppCheckProviderFactory
+                val factory =
+                    getInstance.invoke(null) as com.google.firebase.appcheck.AppCheckProviderFactory
                 Firebase.appCheck.installAppCheckProviderFactory(factory)
             } catch (_: Exception) {
                 Firebase.appCheck.installAppCheckProviderFactory(
