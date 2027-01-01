@@ -35,6 +35,13 @@ data class PendingAttachment(
     val pdfBytes: ByteArray? = null
 )
 
+/** A person signed in with Google */
+data class UserAccount(
+    val uid: String,
+    val name: String,
+    val email: String
+)
+
 data class ChatThread(
     val id: String,
     val title: String,

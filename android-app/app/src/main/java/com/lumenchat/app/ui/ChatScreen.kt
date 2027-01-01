@@ -5,6 +5,7 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.speech.RecognizerIntent
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -142,6 +143,8 @@ import com.lumenchat.app.data.model.ChatThread
 import com.lumenchat.app.data.model.PendingAttachment
 import com.lumenchat.app.data.model.ReplyMode
 import com.lumenchat.app.ui.components.MessageBubble
+import com.lumenchat.app.ui.components.AccountDialog
+import com.lumenchat.app.ui.components.AccountDrawerItem
 import com.lumenchat.app.ui.components.SettingsSheet
 import com.lumenchat.app.ui.components.UpdateDialog
 import com.lumenchat.app.ui.theme.AmbientGlassBackdrop
@@ -178,6 +181,8 @@ fun ChatScreen(
     var fullScreenImage by remember { mutableStateOf<AttachmentMeta?>(null) }
     var threadToRename by remember { mutableStateOf<ChatThread?>(null) }
     var threadToDelete by remember { mutableStateOf<ChatThread?>(null) }
+    var showAccountDialog by remember { mutableStateOf(false) }
+    val activity = LocalActivity.current
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var canInstallPackages by remember { mutableStateOf(AppUpdateManager.canInstallPackages(context)) }
     var waitingForInstallPermission by remember { mutableStateOf(false) }
@@ -468,6 +473,21 @@ fun ChatScreen(
 
                     HorizontalDivider(color = glass.glassBorderEnd)
                     Spacer(modifier = Modifier.height(6.dp))
+
+                    if (uiState.canSignIn) {
+                        AccountDrawerItem(
+                            account = uiState.account,
+                            isSigningIn = uiState.isSigningIn,
+                            colors = drawerItemColors,
+                            onClick = {
+                                if (uiState.account != null) {
+                                    showAccountDialog = true
+                                } else if (activity != null) {
+                                    viewModel.signInWithGoogle(activity)
+                                }
+                            }
+                        )
+                    }
 
                     NavigationDrawerItem(
                         label = { Text(if (glass.isDark) "Light Mode" else "Night Mode") },
@@ -832,10 +852,22 @@ fun ChatScreen(
         }
     }
 
+    uiState.account?.takeIf { showAccountDialog }?.let { account ->
+        AccountDialog(
+            account = account,
+            onDismiss = { showAccountDialog = false },
+            onSignOut = {
+                showAccountDialog = false
+                viewModel.signOut()
+            }
+        )
+    }
+
     // Settings Modal Sheet
     if (showSettingsSheet) {
         SettingsSheet(
             settings = uiState.settings,
+            isSignedIn = uiState.account != null,
             updateState = uiState.update,
             onCheckForUpdates = { viewModel.checkForUpdates(silent = false) },
             onOpenUpdateDialog = { viewModel.openUpdateDialog() },

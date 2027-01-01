@@ -1,5 +1,6 @@
 package com.lumenchat.app.viewmodel
 
+import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -19,7 +20,11 @@ import com.lumenchat.app.data.model.MessageRole
 import com.lumenchat.app.data.model.PendingAttachment
 import com.lumenchat.app.data.model.ReplyMode
 import com.lumenchat.app.data.model.ThemeMode
+import com.lumenchat.app.data.model.UserAccount
+import com.lumenchat.app.data.remote.CloudApp
 import com.lumenchat.app.data.remote.GeminiChatService
+import com.lumenchat.app.data.remote.GoogleAccountService
+import com.lumenchat.app.data.remote.SignInResult
 import com.lumenchat.app.data.repository.ChatRepository
 import com.lumenchat.app.util.AppReleaseInfo
 import com.lumenchat.app.util.AppUpdateManager
@@ -29,6 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,6 +43,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -73,6 +80,9 @@ data class ChatUiState(
     val isListening: Boolean = false,
     val speakingMessageId: String? = null,
     val settings: AppSettings = AppSettings(),
+    val canSignIn: Boolean = CloudApp.isConfigured,
+    val account: UserAccount? = null,
+    val isSigningIn: Boolean = false,
     val update: UpdateUiState = UpdateUiState()
 ) {
     val activeThread: ChatThread?
@@ -87,6 +97,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ChatRepository(database.chatDao())
     private val settingsStore = SettingsDataStore(application)
     private val geminiService = GeminiChatService()
+    private val accountService = GoogleAccountService()
     private val ttsManager = TtsManager(application)
 
     private val activeChatIdFlow = MutableStateFlow<String?>(null)
@@ -113,7 +124,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     init {
         viewModelScope.launch {
             repository.observeChats().collect { threads ->
+                val open = _uiState.value.activeThread
                 _uiState.update { it.copy(threads = threads) }
+                // The open chat was deleted on the website, or its account signed out
+                if (open != null && threads.none { it.id == open.id } &&
+                    activeChatIdFlow.value == open.id
+                ) {
+                    val unsentDraft = draft
+                    startNewChat()
+                    draft = unsentDraft
+                }
+            }
+        }
+
+        viewModelScope.launch {
+            accountService.account.collectLatest { account ->
+                _uiState.update { it.copy(account = account) }
+                repository.followAccount(account?.uid)
             }
         }
 
@@ -334,6 +361,34 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun emitSnackbar(message: String) {
         _snackbarEvents.tryEmit(message)
+    }
+
+    fun signInWithGoogle(activity: Activity) {
+        if (_uiState.value.isSigningIn || _uiState.value.account != null) return
+        _uiState.update { it.copy(isSigningIn = true) }
+        viewModelScope.launch {
+            try {
+                when (val result = accountService.signIn(activity)) {
+                    is SignInResult.Success ->
+                        emitSnackbar("Signed in. Your chats are now saved to your account.")
+                    is SignInResult.Failed -> emitSnackbar(result.message)
+                    SignInResult.Cancelled -> Unit
+                }
+            } finally {
+                _uiState.update { it.copy(isSigningIn = false) }
+            }
+        }
+    }
+
+    fun signOut() {
+        ttsManager.stop()
+        viewModelScope.launch {
+            // Let a stopped reply be saved to the account first
+            activeStreamingJob?.cancelAndJoin()
+            startNewChat()
+            accountService.signOut()
+            emitSnackbar("Signed out")
+        }
     }
 
     fun startNewChat() {
