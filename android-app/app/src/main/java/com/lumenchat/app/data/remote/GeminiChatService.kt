@@ -88,7 +88,7 @@ class GeminiChatService {
             )
         }
 
-        return model.generateContentStream(*requestContents.toTypedArray())
+        return model.generateContentStream(requestContents)
             .mapNotNull { chunk -> chunk.text }
     }
 

@@ -75,6 +75,7 @@ dependencies {
     val firebaseBom = platform("com.google.firebase:firebase-bom:34.7.0")
     implementation(firebaseBom)
     implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-appcheck")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     implementation("com.google.firebase:firebase-firestore")

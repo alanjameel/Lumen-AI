@@ -20,6 +20,8 @@ import com.lumenchat.app.util.TtsManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -443,20 +445,22 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             streamingOverlayFlow.value = null
             _uiState.update { it.copy(isStreaming = false) }
 
-            if (isRetry) {
-                repository.updateMessage(assistantMsgId, chatId, finalContent, finalIsError)
-            } else {
-                repository.saveMessage(
-                    ChatMessage(
-                        id = assistantMsgId,
-                        chatId = chatId,
-                        role = MessageRole.ASSISTANT,
-                        content = finalContent,
-                        isError = finalIsError,
-                        isStreaming = false,
-                        createdAt = System.currentTimeMillis()
+            withContext(NonCancellable) {
+                if (isRetry) {
+                    repository.updateMessage(assistantMsgId, chatId, finalContent, finalIsError)
+                } else {
+                    repository.saveMessage(
+                        ChatMessage(
+                            id = assistantMsgId,
+                            chatId = chatId,
+                            role = MessageRole.ASSISTANT,
+                            content = finalContent,
+                            isError = finalIsError,
+                            isStreaming = false,
+                            createdAt = System.currentTimeMillis()
+                        )
                     )
-                )
+                }
             }
 
             if (_uiState.value.settings.autoReadResponses && !finalIsError && !wasCancelled) {
