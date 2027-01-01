@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "ChatThread": {
+      "title": "ChatThread",
+      "description": "A user-owned multi-turn conversation thread displayed in the navigation drawer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the conversation owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short conversation title auto-generated from the first prompt or renamed by the user.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages stored in this conversation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the thread was last updated."
+        }
+      },
+      "required": ["ownerId", "title", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual user or assistant message inside a conversation, storing compact attachment metadata without binary payloads.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Parent chat thread document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Sender role.",
+          "enum": ["user", "assistant"]
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text or Markdown content.",
+          "maxLength": 100000
+        },
+        "attachments": {
+          "type": "array",
+          "description": "Bounded list (max 6) of compact attachment metadata maps (id, type, name, sizeBytes, mimeType)."
+        },
+        "isError": {
+          "type": "boolean",
+          "description": "Whether this assistant turn ended in a recoverable error."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was created."
+        }
+      },
+      "required": ["ownerId", "chatId", "role", "content", "attachments", "isError", "createdAt"]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Per-user AI persona instructions, TTS speech rate, auto-read toggle, and theme preference.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the settings owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "systemInstruction": {
+          "type": "string",
+          "description": "Custom persona or tone instructions for Gemini.",
+          "maxLength": 4000
+        },
+        "autoReadResponses": {
+          "type": "boolean",
+          "description": "Automatically read AI responses aloud after streaming finishes."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "TTS playback speed between 0.75 and 1.5."
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "Preferred UI color scheme.",
+          "enum": ["system", "light", "dark"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last saved."
+        }
+      },
+      "required": ["ownerId", "systemInstruction", "autoReadResponses", "speechRate", "themeMode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatThread" },
+      "description": "Stores private conversation thread headers owned strictly by {userId}."
+    },
+    "/users/{userId}/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Stores ordered multimodal chat messages belonging to a specific thread owned by {userId}."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Stores user preferences document (settingId == 'preferences') owned strictly by {userId}."
+    }
+  }
+}
