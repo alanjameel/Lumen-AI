@@ -26,6 +26,19 @@ const LIMIT_TOTAL_PER_DAY = envLimit('CHAT_LIMIT_TOTAL_PER_DAY', 1000); // every
 // Stop waiting when Gemini sends nothing for this long, and show an error instead
 const AI_IDLE_TIMEOUT_MS = envLimit('AI_IDLE_TIMEOUT_MS', 45_000);
 
+// When Smart does not start answering in time, Fast answers instead
+const SMART_START_TIMEOUT_MS = envLimit('SMART_START_TIMEOUT_MS', 10_000);
+// Smart is working but has no text yet, or is still reading an attached file
+const SMART_THINKING_TIMEOUT_MS = envLimit('SMART_THINKING_TIMEOUT_MS', 20_000);
+// After Smart fails, go straight to Fast for this long instead of waiting every time
+const SMART_PAUSE_MS = envLimit('SMART_PAUSE_MS', 5 * 60_000);
+const FAST_BACKUP_NOTE = '_Smart is busy right now, so Fast answered._';
+
+const TOO_SLOW_MESSAGE = 'The AI took too long to answer. Please tap Retry.';
+
+let smartPausedUntil = 0;
+let lastSmartProblem: { reason: 'limit' | 'timeout' | 'error'; at: string } | null = null;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60 * 1000;
 interface VisitorUsage {
@@ -187,7 +200,8 @@ function buildInteractionInput(messages: IncomingMessage[]): InteractionStepInpu
         steps.push({ type: 'user_input', content: blocks });
       }
     } else if (msg.role === 'assistant') {
-      const trimmedText = (msg.text || '').trim();
+      // The backup note is for the reader, not part of the conversation
+      const trimmedText = (msg.text || '').replace(FAST_BACKUP_NOTE, '').trim();
       if (trimmedText.length > 0) {
         steps.push({
           type: 'model_output',
@@ -335,7 +349,7 @@ async function startServer() {
   app.use(express.json({ limit: '25mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ status: 'ok', models: REPLY_MODES });
+    res.json({ status: 'ok', models: REPLY_MODES, smartBackup: true, lastSmartProblem });
   });
 
   app.get('/api/android-project.zip', (_req: Request, res: Response) => {
@@ -383,37 +397,17 @@ async function startServer() {
         ? body.systemInstruction.trim().slice(0, 4000)
         : 'You are Lumen AI, a helpful, concise, and clear AI assistant. Format responses with clean Markdown when useful, use code blocks with language tags for code, and answer questions about attached images and PDF documents thoroughly.';
 
-    // Older app versions send no mode and keep the smart model
-    const replyMode = REPLY_MODES[body.mode === 'fast' ? 'fast' : 'smart'];
-
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
 
-    const aiRequest = new AbortController();
-    // The library does not always notice an abort, so the wait also ends on its own
-    const aborted = new Promise<never>((_resolve, reject) => {
-      aiRequest.signal.addEventListener('abort', () => reject(new Error('Request aborted.')), {
-        once: true,
-      });
-    });
-    aborted.catch(() => undefined);
-    let timedOut = false;
-    let idleTimer: NodeJS.Timeout | undefined;
-    const restartIdleTimer = () => {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        timedOut = true;
-        aiRequest.abort();
-      }, AI_IDLE_TIMEOUT_MS);
-    };
-
     let clientClosed = false;
+    let currentRequest: AbortController | undefined;
     res.on('close', () => {
       clientClosed = true;
-      aiRequest.abort(); // Stop using quota when the user taps Stop or leaves
+      currentRequest?.abort(); // Stop using quota when the user taps Stop or leaves
     });
 
     const writeEvent = (payload: Record<string, unknown>) => {
@@ -422,52 +416,135 @@ async function startServer() {
       }
     };
 
+    const hasFile = interactionInput.some(
+      (step) => step.type === 'user_input' && step.content.some((block) => block.type !== 'text')
+    );
+    let wroteText = false;
+
+    /** Streams one model's answer to the user. Throws when the model fails or is too slow. */
+    const streamReply = async (modeName: keyof typeof REPLY_MODES, prefix = '') => {
+      const { model, thinking_level } = REPLY_MODES[modeName];
+      const isSmart = modeName === 'smart';
+      const aiRequest = new AbortController();
+      currentRequest = aiRequest;
+      // The library does not always notice an abort, so the wait also ends on its own
+      const aborted = new Promise<never>((_resolve, reject) => {
+        aiRequest.signal.addEventListener('abort', () => reject(new Error('Request aborted.')), {
+          once: true,
+        });
+      });
+      aborted.catch(() => undefined);
+
+      let timedOut = false;
+      let idleTimer: NodeJS.Timeout | undefined;
+      const restartIdleTimer = (waitMs: number) => {
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          timedOut = true;
+          aiRequest.abort();
+        }, waitMs);
+      };
+
+      try {
+        const ai = getGeminiClient();
+        restartIdleTimer(
+          !isSmart
+            ? AI_IDLE_TIMEOUT_MS
+            : hasFile
+              ? SMART_THINKING_TIMEOUT_MS
+              : SMART_START_TIMEOUT_MS
+        );
+        const pendingStream = ai.interactions.create(
+          {
+            model,
+            input: interactionInput as never,
+            system_instruction: systemInstruction,
+            // Without this, the smart model thinks at "high", which makes simple replies slow
+            generation_config: { thinking_level },
+            stream: true,
+            store: false,
+          },
+          // Smart has Fast as its backup, so it does not need slow retries
+          { signal: aiRequest.signal, maxRetries: isSmart ? 0 : 2 }
+        );
+        pendingStream.catch(() => undefined);
+        const stream = await Promise.race([pendingStream, aborted]);
+        const events = stream[Symbol.asyncIterator]();
+
+        while (!clientClosed) {
+          const pendingEvent = events.next();
+          pendingEvent.catch(() => undefined);
+          const next = await Promise.race([pendingEvent, aborted]);
+          if (next.done) {
+            break;
+          }
+          const event = next.value;
+          if (
+            event.event_type === 'step.delta' &&
+            event.delta &&
+            event.delta.type === 'text' &&
+            event.delta.text
+          ) {
+            writeEvent({ type: 'delta', text: wroteText ? event.delta.text : prefix + event.delta.text });
+            wroteText = true;
+          }
+          restartIdleTimer(isSmart && !wroteText ? SMART_THINKING_TIMEOUT_MS : AI_IDLE_TIMEOUT_MS);
+        }
+        if (isSmart && !wroteText && !clientClosed) {
+          throw new Error('Smart returned an empty answer.');
+        }
+      } catch (err) {
+        throw timedOut ? new Error(TOO_SLOW_MESSAGE) : err;
+      } finally {
+        clearTimeout(idleTimer);
+      }
+    };
+
     try {
-      const ai = getGeminiClient();
-      restartIdleTimer();
-      const pendingStream = ai.interactions.create(
-        {
-          model: replyMode.model,
-          input: interactionInput as never,
-          system_instruction: systemInstruction,
-          // Without this, the smart model thinks at "high", which makes simple replies slow
-          generation_config: { thinking_level: replyMode.thinking_level },
-          stream: true,
-          store: false,
-        },
-        { signal: aiRequest.signal, maxRetries: 2 }
-      );
-      pendingStream.catch(() => undefined);
-      const stream = await Promise.race([pendingStream, aborted]);
+      const wantsSmart = body.mode !== 'fast'; // Older app versions send no mode
+      let useFast = !wantsSmart || Date.now() < smartPausedUntil;
+      let smartFailed = false;
 
-      for await (const event of stream) {
-        restartIdleTimer();
-        if (clientClosed) {
-          break;
-        }
-        if (
-          event.event_type === 'step.delta' &&
-          event.delta &&
-          event.delta.type === 'text' &&
-          event.delta.text
-        ) {
-          writeEvent({ type: 'delta', text: event.delta.text });
+      if (!useFast) {
+        try {
+          await streamReply('smart');
+          lastSmartProblem = null;
+        } catch (err) {
+          // Once part of the answer is on screen, switching models would mix two answers
+          if (clientClosed || wroteText) {
+            throw err;
+          }
+          const message = err instanceof Error ? err.message : String(err);
+          console.error('Smart failed, using Fast instead:', err);
+          lastSmartProblem = {
+            reason:
+              message === TOO_SLOW_MESSAGE
+                ? 'timeout'
+                : formatGeminiError(err).status === 429
+                  ? 'limit'
+                  : 'error',
+            at: new Date().toISOString(),
+          };
+          smartFailed = true;
+          useFast = true;
         }
       }
 
-      if (!clientClosed) {
-        writeEvent({ type: 'done' });
+      if (useFast) {
+        await streamReply('fast', wantsSmart ? `${FAST_BACKUP_NOTE}\n\n` : '');
+        // Fast could answer the same message, so the problem was Smart itself
+        if (smartFailed && wroteText) {
+          smartPausedUntil = Date.now() + SMART_PAUSE_MS;
+        }
       }
+
+      writeEvent({ type: 'done' });
     } catch (err) {
       if (!clientClosed) {
-        const formatted = timedOut
-          ? { message: 'The AI took too long to answer. Please tap Retry.' }
-          : formatGeminiError(err);
-        console.error('Gemini streaming error:', timedOut ? 'timed out' : err);
-        writeEvent({ type: 'error', message: formatted.message });
+        console.error('Gemini streaming error:', err);
+        writeEvent({ type: 'error', message: formatGeminiError(err).message });
       }
     } finally {
-      clearTimeout(idleTimer);
       if (!res.writableEnded) {
         res.end();
       }
