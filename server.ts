@@ -565,6 +565,11 @@ async function startServer() {
   } else {
     const distPath = path.resolve(__dirname, 'dist');
     app.use(express.static(distPath));
+    // Google sign-in page for the Android app (src/services/appSignIn.ts)
+    app.get('/api/app-sign-in', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-store');
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
     app.get('/{*splat}', (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, 'index.html'));
     });
